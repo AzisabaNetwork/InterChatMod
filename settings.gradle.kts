@@ -17,6 +17,8 @@ plugins {
 }
 
 include("common")
+include("fabric-26.1.2")
+include("fabric-26.2")
 include("fabric-1.21.11")
 //include("fabric-1.21.8")
 //include("fabric-1.21")
