@@ -20,6 +20,7 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import org.java_websocket.exceptions.WebsocketNotConnectedException;
 
 public abstract class InterChatMod {
     protected static final Logger LOGGER = LoggerFactory.getLogger("InterChatMod");
@@ -29,7 +30,7 @@ public abstract class InterChatMod {
     protected final @NotNull Set<@NotNull Guild> guilds = Collections.synchronizedSet(new HashSet<>());
     protected final @NotNull Map<@NotNull Long, @NotNull Set<@NotNull GuildMember>> guildMembers = new ConcurrentHashMap<>();
     protected final @NotNull Map<@NotNull String, @NotNull File> screenshots = new ConcurrentHashMap<>();
-    protected @Nullable AbstractWebSocketChatClient client;
+    protected volatile @Nullable AbstractWebSocketChatClient client;
 
     public abstract @NotNull ModConfigAccessor getConfig();
 
@@ -43,6 +44,35 @@ public abstract class InterChatMod {
         return true;
     }
 
+    public boolean usesAccessTokens() {
+        return false;
+    }
+
+    protected @Nullable String credential(String host) throws IOException {
+        return getConfig().getApiKey();
+    }
+
+    public void accessRejected(String token) {
+    }
+
+    public String apiPath(String route) {
+        return (usesAccessTokens() ? "/v1/" : "/interchat/") + route;
+    }
+
+    private HttpURLConnection openRequest(String route) throws IOException {
+        String host = getConfig().getEffectiveApiHost();
+        String token = credential(host);
+        if (token == null) throw new IOException("InterChat account is not linked");
+        String protocol = supportsSecureConnection() ? "https" : "http";
+        String url = protocol + "://" + host + apiPath(route);
+        HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
+        connection.setInstanceFollowRedirects(false);
+        connection.setConnectTimeout(10_000);
+        connection.setReadTimeout(15_000);
+        connection.setRequestProperty("Authorization", "Bearer " + token);
+        return connection;
+    }
+
     public void initialize() {
         if (initialized) throw new IllegalStateException("Already initialized");
         initialized = true;
@@ -50,15 +80,16 @@ public abstract class InterChatMod {
         timer.schedule(new TimerTask() {
             @Override
             public void run() {
-                if (getConfig().getApiKey().isEmpty()) return;
                 try {
+                    String token = credential(getConfig().getEffectiveApiHost());
+                    if (token == null || token.isEmpty()) return;
                     Gson gson = new Gson();
-                    JsonArray arr = gson.fromJson(makeRequest("interchat/guilds/list"), JsonArray.class);
+                    JsonArray arr = gson.fromJson(makeRequest("guilds/list"), JsonArray.class);
                     Set<Guild> localGuilds = Guild.getGuildsFromArray(arr);
                     getGuilds().clear();
                     getGuilds().addAll(localGuilds);
                     for (Guild guild : localGuilds) {
-                        JsonArray membersArray = gson.fromJson(makeRequest("interchat/guilds/" + guild.id() + "/members"), JsonArray.class);
+                        JsonArray membersArray = gson.fromJson(makeRequest("guilds/" + guild.id() + "/members"), JsonArray.class);
                         guildMembers.put(guild.id(), GuildMember.getGuildMembersFromArray(membersArray));
                     }
                     for (Set<GuildMember> memberSet : guildMembers.values()) {
@@ -76,28 +107,45 @@ public abstract class InterChatMod {
     }
 
     protected @NotNull String makeRequest(String path) throws IOException {
-        String protocol = supportsSecureConnection() ? "https" : "http";
-        String url = protocol + "://" + getConfig().getEffectiveApiHost() + "/" + path;
-        HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
-        connection.addRequestProperty("Authorization", "Bearer " + getConfig().getApiKey());
-        return ByteStreams.readString(connection.getInputStream(), StandardCharsets.UTF_8);
+        HttpURLConnection connection = openRequest(path);
+        try (java.io.InputStream input = connection.getInputStream()) {
+            return ByteStreams.readString(input, StandardCharsets.UTF_8);
+        } finally {
+            connection.disconnect();
+        }
     }
 
     public void reconnect() {
         try {
-            if (client != null) {
-                client.close();
-            }
+            closeStream();
+            String host = getConfig().getEffectiveApiHost();
+            String token = usesAccessTokens() ? credential(host) : null;
+            if (usesAccessTokens() && token == null) return;
             System.out.println("Attempting to connect to the server");
             // it has to be insecure url, java 8 does not have a required ssl certificate,
             // and we had to disable Automatic HTTPS Rewrites on Cloudflare settings :<
             String protocol = supportsSecureConnection() ? "wss" : "ws";
-            URI uri = new URI(protocol + "://" + getConfig().getEffectiveApiHost() + "/interchat/stream?server=dummy");
+            URI uri = new URI(protocol + "://" + host + apiPath("stream") + "?server=dummy");
             client = createWebSocketChatClient(uri);
-            client.connectBlocking();
+            if (usesAccessTokens()) {
+                client.setAccessToken(token);
+                client.connect();
+            } else {
+                client.connectBlocking();
+            }
         } catch (Exception e) {
             getLogger().error("Failed to establish WebSocket session", e);
         }
+    }
+
+    protected void closeStream() {
+        AbstractWebSocketChatClient previous = client;
+        client = null;
+        if (previous != null) previous.close();
+    }
+
+    public boolean isCurrentStream(AbstractWebSocketChatClient stream) {
+        return client == stream;
     }
 
     /**
@@ -107,15 +155,20 @@ public abstract class InterChatMod {
      * @throws IOException If an I/O error occurs
      */
     public @NotNull String uploadImage(byte @NotNull [] data) throws IOException {
-        String protocol = supportsSecureConnection() ? "https" : "http";
-        String url = protocol + "://" + getConfig().getEffectiveApiHost() + "/interchat/upload_image";
-        HttpURLConnection connection = (HttpURLConnection) URI.create(url).toURL().openConnection();
-        connection.addRequestProperty("Authorization", "Bearer " + getConfig().getApiKey());
+        HttpURLConnection connection = openRequest("upload_image");
         connection.setDoOutput(true);
         connection.setRequestMethod("POST");
         connection.setRequestProperty("Content-Type", "image/png");
-        connection.getOutputStream().write(data);
-        return new String(ByteStreams.readFully(connection.getInputStream()), StandardCharsets.UTF_8);
+        try {
+            try (java.io.OutputStream output = connection.getOutputStream()) {
+                output.write(data);
+            }
+            try (java.io.InputStream input = connection.getInputStream()) {
+                return ByteStreams.readString(input, StandardCharsets.UTF_8);
+            }
+        } finally {
+            connection.disconnect();
+        }
     }
 
     public @NotNull Logger getLogger() {
@@ -143,6 +196,8 @@ public abstract class InterChatMod {
     }
 
     public @NotNull AbstractWebSocketChatClient getWebSocketChatClient() {
-        return Objects.requireNonNull(client);
+        AbstractWebSocketChatClient stream = client;
+        if (usesAccessTokens() && (stream == null || !stream.isReady())) throw new WebsocketNotConnectedException();
+        return Objects.requireNonNull(stream);
     }
 }

@@ -22,6 +22,16 @@ public abstract class AbstractWebSocketChatClient extends WebSocketClient {
     protected final Gson gson = new Gson();
     private long openAt;
     private long selectedGuild = -1;
+    private String accessToken;
+    private volatile boolean authenticated;
+
+    void setAccessToken(String token) {
+        accessToken = token;
+    }
+
+    public boolean isReady() {
+        return isOpen() && (!mod.usesAccessTokens() || authenticated);
+    }
 
     public AbstractWebSocketChatClient(@NotNull InterChatMod mod, @NotNull URI uri) {
         super(uri);
@@ -49,6 +59,12 @@ public abstract class AbstractWebSocketChatClient extends WebSocketClient {
     @Override
     public void onOpen(ServerHandshake handshakedata) {
         openAt = System.currentTimeMillis();
+        if (mod.usesAccessTokens()) {
+            JsonObject packet = createPacket("auth");
+            packet.addProperty("access_token", accessToken);
+            send(gson.toJson(packet));
+            return;
+        }
         auth(mod.getConfig().getApiKey());
         trySwitch();
         sendMessage(Component.translatable("generic.connected"));
@@ -73,11 +89,24 @@ public abstract class AbstractWebSocketChatClient extends WebSocketClient {
         }
         if (type.equals("guild")) {
             selectedGuild = obj.get("guildId").getAsLong();
+            if (mod.usesAccessTokens() && !authenticated && mod.isCurrentStream(this)) {
+                authenticated = true;
+                trySwitch();
+                sendMessage(Component.translatable("generic.connected"));
+            }
         }
     }
 
     @Override
     public void onClose(int code, String reason, boolean remote) {
+        if (mod.usesAccessTokens()) {
+            if (!mod.isCurrentStream(this)) return;
+            if (code == 1008 || "Failed to authenticate you.".equals(reason)) {
+                mod.accessRejected(accessToken);
+            }
+            scheduleReconnect();
+            return;
+        }
         if (System.currentTimeMillis() - openAt < 1000) {
             sendMessage(Component.translatable("generic.disconnected_check_api_key"));
             return;

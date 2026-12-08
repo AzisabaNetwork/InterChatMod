@@ -8,7 +8,9 @@ Cross-server chat mod for Minecraft.
 
 ## ⚠️ Very Important
 
-After an API key has entered into the config (and saved), this mod will attempt to connect to `api-ktor.azisaba.net`
+On Fabric 26.1.2 and 26.2, open InterChat in Mod Menu or run `/interchataccount` in-game and choose **Link Minecraft account**. The default API is `interchat-api.azisaba.net` and the default Minecraft verification proxy is `interchat-verify.azisaba.net`. For a custom deployment, configure both addresses. The same screen can revoke this client's session.
+
+On older clients, after saving an API key in the config, the mod will attempt to connect to `api-ktor.azisaba.net`
 to connect you to the InterChat server which we host on private infrastructure and Cloudflare (a third-party service).
 
 Also, messages you sent to a guild will be logged to prevent abuse.

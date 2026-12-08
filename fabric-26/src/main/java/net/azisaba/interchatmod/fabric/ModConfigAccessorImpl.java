@@ -1,7 +1,7 @@
 package net.azisaba.interchatmod.fabric;
 
 import net.azisaba.interchatmod.common.config.ModConfigAccessor;
-import net.azisaba.interchatmod.common.util.Constants;
+
 import org.jetbrains.annotations.NotNull;
 
 public class ModConfigAccessorImpl implements ModConfigAccessor {
@@ -13,16 +13,16 @@ public class ModConfigAccessorImpl implements ModConfigAccessor {
 
     @Override
     public @NotNull String getEffectiveApiHost() {
-        return config.apiHost.isEmpty() ? Constants.DEFAULT_API_HOST : config.apiHost;
+        return config.getEffectiveApiHost();
     }
 
     @Override
     public @NotNull String getApiKey() {
-        return config.apiKey;
+        return "";
     }
 
     @Override
     public void setApiKey(@NotNull String apiKey) {
-        config.apiKey = apiKey;
+
     }
 }

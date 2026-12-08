@@ -8,7 +8,17 @@
 
 ## ⚠️ とても重要
 
-APIキーを設定に入れて保存すると、このModはInterChatサーバーに接続するために、アジ鯖とCloudflare(サードパーティ)がホストする`api-ktor.azisaba.net`に接続します。
+Fabric 26.1.2 / 26.2 は、Minecraft アカウントの連携後に InterChat API へ HTTPS と WSS で接続します。
+それ以前のクライアントは、保存した API キーを使ってアジ鯖と Cloudflare がホストする `api-ktor.azisaba.net` に接続します。
+
+### Minecraft アカウント連携（Fabric 26.1.2 / 26.2）
+
+1. Mod Menu の InterChat 設定、またはゲーム内の `/interchataccount` を開きます。
+2. 「Minecraft アカウントを連携」を選び、接続先を確認して同意します。起動中の Minecraft アカウントで本人確認します。
+
+既定の接続先は API が `interchat-api.azisaba.net`、本人確認用 Velocity が `interchat-verify.azisaba.net` です。独自の API を利用する場合は、設定で API ホストと対応する本人確認サーバーの両方を指定します。
+
+次回起動時は `config/interchat-sessions/` に保存した更新トークンでセッションを再開します。同じ画面の「連携を解除」でサーバー上のセッションを失効させられます。
 
 ギルドに送信されたメッセージは、悪用を防ぐためログに記録されます。
 詳しくは、[プライバシーポリシー](https://www.azisaba.net/privacy-policy/) ([英語訳](https://gist.github.com/acrylic-style/262d36c861678f31f104da87393fee61))をお読みください。

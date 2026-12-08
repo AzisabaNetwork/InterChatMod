@@ -48,6 +48,7 @@ dependencies {
 sourceSets {
     main {
         java.srcDir("../fabric-26/src/main/java")
+        java.srcDir("../fabric-26/src/clothConfig/java")
     }
 }
 

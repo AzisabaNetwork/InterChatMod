@@ -253,7 +253,7 @@ public class ClientGuildCommand implements InterChatCommand {
                     return;
                 }
                 String imageUuid = obj.get("uuid").getAsString();
-                mod.getWebSocketChatClient().sendMessageToGuild(null, "https://" + mod.getConfig().getEffectiveApiHost() + "/interchat/image?key=" + imageUuid);
+                mod.getWebSocketChatClient().sendMessageToGuild(null, "https://" + mod.getConfig().getEffectiveApiHost() + mod.apiPath("image") + "?key=" + imageUuid);
             } catch (IOException e) {
                 throw new RuntimeException(e);
             }
