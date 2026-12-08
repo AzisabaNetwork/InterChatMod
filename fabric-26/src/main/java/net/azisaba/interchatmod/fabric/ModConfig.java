@@ -2,13 +2,8 @@ package net.azisaba.interchatmod.fabric;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
-import me.shedaniel.clothconfig2.api.ConfigBuilder;
-import me.shedaniel.clothconfig2.api.ConfigEntryBuilder;
 import net.azisaba.interchatmod.common.util.Constants;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
-import org.jspecify.annotations.Nullable;
 
 import java.io.File;
 import java.io.IOException;
@@ -60,37 +55,5 @@ public final class ModConfig {
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
-    }
-
-    public @NotNull Screen createConfigScreen(@Nullable Screen parent) {
-        ConfigBuilder builder = ConfigBuilder.create()
-                .setParentScreen(parent)
-                .setTitle(Component.translatable("text.config.interchat-config.title"))
-                .setSavingRunnable(() -> {
-                    save();
-                    Mod.instance.reconnect();
-                });
-        ConfigEntryBuilder entryBuilder = builder.entryBuilder();
-        builder.getOrCreateCategory(Component.translatable("text.config.interchat-config.category.general"))
-                .addEntry(entryBuilder.startStrField(Component.translatable("text.config.interchat-config.option.apiHost"), apiHost)
-                        .setTooltip(Component.translatable("text.config.interchat-config.option.apiHost.tooltip"))
-                        .setDefaultValue("")
-                        .setSaveConsumer(apiHost -> this.apiHost = apiHost)
-                        .build())
-                .addEntry(entryBuilder.startStrField(Component.translatable("text.config.interchat-config.option.apiKey"), apiKey)
-                        .setTooltip(Component.translatable("text.config.interchat-config.option.apiKey.tooltip"))
-                        .setDefaultValue("")
-                        .setSaveConsumer(apiKey -> this.apiKey = apiKey)
-                        .build())
-                .addEntry(entryBuilder.startBooleanToggle(Component.translatable("text.config.interchat-config.option.hideEverything"), hideEverything)
-                        .setTooltip(Component.translatable("text.config.interchat-config.option.hideEverything.tooltip"))
-                        .setDefaultValue(false)
-                        .setSaveConsumer(hideEverything -> this.hideEverything = hideEverything)
-                        .build())
-                .addEntry(entryBuilder.startBooleanToggle(Component.translatable("text.config.interchat-config.option.chatWithoutCommand"), chatWithoutCommand)
-                        .setDefaultValue(false)
-                        .setSaveConsumer(chatWithoutCommand -> this.chatWithoutCommand = chatWithoutCommand)
-                        .build());
-        return builder.build();
     }
 }

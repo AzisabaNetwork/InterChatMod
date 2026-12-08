@@ -24,7 +24,12 @@ This mod currently has the following limitations:
 
 ## Fabric
 
-### 1.21.11 and up
+### 26.4
+
+- Required: [Fabric API](https://modrinth.com/mod/fabric-api)
+- Optional: [Mod Menu](https://modrinth.com/mod/modmenu) for the settings screen
+
+### 1.21.11, 26.1.2 and 26.2–26.3
 
 #### Required mods
 
