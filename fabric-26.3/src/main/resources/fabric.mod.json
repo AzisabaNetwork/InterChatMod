@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "id": "interchatmod",
+  "version": "${version}",
+  "name": "InterChat",
+  "description": "Cross-server chat mod",
+  "authors": [
+    "Azisaba Network"
+  ],
+  "contact": {
+    "homepage": "https://azisaba.net/",
+    "sources": "https://github.com/AzisabaNetwork/InterChatMod"
+  },
+  "license": "MIT",
+  "icon": "assets/interchatmod/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "net.azisaba.interchatmod.fabric.Mod"
+    ],
+    "modmenu": [
+      "net.azisaba.interchatmod.fabric.ModMenuIntegration"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.19.5",
+    "minecraft": "26.3",
+    "java": ">=25",
+    "fabric-api": "*",
+    "cloth-config": "*"
+  },
+  "mixins": [
+    "interchatmod.mixins.json"
+  ]
+}
