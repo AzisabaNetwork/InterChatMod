@@ -193,11 +193,31 @@ public class ClientGuildCommand implements InterChatCommand {
                 source.sendError(Component.translatable("interchat.server.guild.not_selected"));
                 return 0;
             }
-            client.deleteGuild(guildId);
+            mod.lookupGuildForDeletion(client, guildId, guild -> {
+                if (!mod.isCurrentStream(client) || client.getSelectedGuild() != guildId) {
+                    source.sendError(Component.translatable("interchat.server.guild.delete.selection_changed"));
+                } else if (guild == null || guild.name().isEmpty()) {
+                    source.sendError(Component.translatable("interchat.guild.delete.name_unavailable"));
+                } else {
+                    mod.confirmGuildDeletion(guild.name(), () -> deleteConfirmedGuild(mod, source, client, guildId));
+                }
+            });
             return 1;
         } catch (WebsocketNotConnectedException e) {
             source.sendError(Component.translatable("generic.not_connected"));
             return 0;
+        }
+    }
+
+    private static void deleteConfirmedGuild(InterChatMod mod, Actor source, AbstractWebSocketChatClient client, long guildId) {
+        try {
+            if (mod.getWebSocketChatClient() != client || client.getSelectedGuild() != guildId) {
+                source.sendError(Component.translatable("interchat.server.guild.delete.selection_changed"));
+                return;
+            }
+            client.deleteGuild(guildId);
+        } catch (WebsocketNotConnectedException e) {
+            source.sendError(Component.translatable("generic.not_connected"));
         }
     }
 

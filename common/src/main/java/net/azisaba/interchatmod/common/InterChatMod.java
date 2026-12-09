@@ -21,6 +21,7 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 import javax.net.ssl.HttpsURLConnection;
 import javax.net.ssl.SSLSocketFactory;
 import org.java_websocket.exceptions.WebsocketNotConnectedException;
@@ -45,6 +46,8 @@ public abstract class InterChatMod {
 
     public abstract void execute(@NotNull Runnable runnable);
 
+    public abstract void confirmGuildDeletion(@NotNull String guildName, @NotNull Runnable onConfirm);
+
     public abstract @NotNull AbstractWebSocketChatClient createWebSocketChatClient(@NotNull URI uri);
 
     protected abstract @Nullable String credential(String host) throws IOException;
@@ -60,7 +63,10 @@ public abstract class InterChatMod {
     }
 
     private HttpURLConnection openRequest(String route) throws IOException {
-        String host = getConfig().getEffectiveApiHost();
+        return openRequest(getConfig().getEffectiveApiHost(), route);
+    }
+
+    private HttpURLConnection openRequest(String host, String route) throws IOException {
         String token = credential(host);
         if (token == null) throw new IOException("InterChat account is not linked");
         String url = "https://" + host + apiPath(route);
@@ -121,7 +127,11 @@ public abstract class InterChatMod {
     }
 
     protected @NotNull String makeRequest(String path) throws IOException {
-        HttpURLConnection connection = openRequest(path);
+        return makeRequest(getConfig().getEffectiveApiHost(), path);
+    }
+
+    private @NotNull String makeRequest(String host, String path) throws IOException {
+        HttpURLConnection connection = openRequest(host, path);
         try (java.io.InputStream input = connection.getInputStream()) {
             return ByteStreams.readString(input, StandardCharsets.UTF_8);
         } finally {
@@ -155,6 +165,28 @@ public abstract class InterChatMod {
 
     public boolean isCurrentStream(AbstractWebSocketChatClient stream) {
         return client == stream;
+    }
+
+    public void lookupGuildForDeletion(AbstractWebSocketChatClient stream, long guildId, Consumer<@Nullable Guild> result) {
+        timer.schedule(new TimerTask() {
+            @Override
+            public void run() {
+                Guild target = null;
+                if (isCurrentStream(stream)) {
+                    try {
+                        String host = stream.getURI().getRawAuthority();
+                        JsonArray response = new Gson().fromJson(makeRequest(host, "guilds/list"), JsonArray.class);
+                        target = Guild.getGuildsFromArray(response).stream()
+                                .filter(guild -> guild.id() == guildId && !guild.deleted())
+                                .findFirst().orElse(null);
+                    } catch (Exception e) {
+                        getLogger().error("Failed to look up the guild to confirm deletion", e);
+                    }
+                }
+                Guild guild = target;
+                execute(() -> result.accept(guild));
+            }
+        }, 0);
     }
 
     /**

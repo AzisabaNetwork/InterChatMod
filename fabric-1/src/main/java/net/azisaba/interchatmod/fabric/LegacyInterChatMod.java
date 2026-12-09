@@ -6,10 +6,24 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.ConfirmScreen;
 import net.minecraft.client.gui.screen.NoticeScreen;
 import net.minecraft.client.gui.screen.Screen;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.UUID;
 
 abstract class LegacyInterChatMod extends AuthenticatedInterChatMod {
+    @Override
+    public final void confirmGuildDeletion(@NotNull String guildName, @NotNull Runnable onConfirm) {
+        MinecraftClient minecraft = MinecraftClient.getInstance();
+        minecraft.send(() -> {
+            Screen parent = minecraft.currentScreen;
+            LegacyMinecraft.open(minecraft, new ConfirmScreen(accepted -> {
+                LegacyMinecraft.open(minecraft, parent);
+                if (accepted) onConfirm.run();
+            }, LegacyMinecraft.text("interchat.guild.delete.title"), LegacyMinecraft.text("interchat.guild.delete.prompt", guildName),
+                    LegacyMinecraft.text("interchat.guild.delete.confirm"), LegacyMinecraft.text("gui.cancel")));
+        });
+    }
+
     private void showResult(Screen parent, String key) {
         showResult(parent, parent, key);
     }

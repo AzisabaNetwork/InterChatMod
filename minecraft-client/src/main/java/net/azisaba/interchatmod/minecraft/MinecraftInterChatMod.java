@@ -35,6 +35,18 @@ public abstract class MinecraftInterChatMod extends AuthenticatedInterChatMod {
 
     protected abstract Screen settings(Screen parent);
 
+    @Override
+    public final void confirmGuildDeletion(@NotNull String guildName, @NotNull Runnable onConfirm) {
+        MinecraftClientPlatform.schedule(() -> {
+            Screen parent = currentScreen();
+            openScreen(new ConfirmScreen(accepted -> {
+                openScreen(parent);
+                if (accepted) onConfirm.run();
+            }, Component.translatable("interchat.guild.delete.title"), Component.translatable("interchat.guild.delete.prompt", guildName),
+                    Component.translatable("interchat.guild.delete.confirm"), Component.translatable("gui.cancel")));
+        });
+    }
+
     public final Screen accountScreen(Screen parent) {
         return new AccountScreen(this, parent);
     }
