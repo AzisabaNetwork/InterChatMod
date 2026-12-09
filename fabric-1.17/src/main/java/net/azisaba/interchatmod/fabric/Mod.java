@@ -2,7 +2,7 @@ package net.azisaba.interchatmod.fabric;
 
 import com.terraformersmc.modmenu.api.ModMenuApi;
 import net.azisaba.interchatmod.common.AbstractWebSocketChatClient;
-import net.azisaba.interchatmod.common.InterChatMod;
+import net.minecraft.client.gui.screen.Screen;
 import net.azisaba.interchatmod.common.command.CommandManager;
 import net.azisaba.interchatmod.common.config.ModConfigAccessor;
 import net.azisaba.interchatmod.common.entity.Actor;
@@ -17,7 +17,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.net.URI;
 
-public class Mod extends InterChatMod implements ModInitializer, ModMenuApi {
+public class Mod extends LegacyInterChatMod implements ModInitializer, ModMenuApi {
     public static Mod instance;
 
     @Override
@@ -25,6 +25,7 @@ public class Mod extends InterChatMod implements ModInitializer, ModMenuApi {
         instance = this;
         ModConfig.load();
         initialize();
+        ClientCommandManager.DISPATCHER.register(accountCommand().getUnsafeLiteralBuilder());
         CommandManager.forEachCommand(command ->
                 ClientCommandManager.DISPATCHER.register(command.builder(this).getUnsafeLiteralBuilder()));
     }
@@ -36,15 +37,15 @@ public class Mod extends InterChatMod implements ModInitializer, ModMenuApi {
     }
 
     public void trySwitch() {
-        if (ModConfig.apiKey.isEmpty()) return;
-        if (client == null) return;
+        AbstractWebSocketChatClient stream = client;
+        if (stream == null || !stream.isReady()) return;
         ServerInfo serverData = MinecraftClient.getInstance().getCurrentServerEntry();
         if (serverData != null) {
-            client.switchServer(serverData.address);
+            stream.switchServer(serverData.address);
         }
         IntegratedServer singleServer = MinecraftClient.getInstance().getServer();
         if (singleServer != null) {
-            client.switchServer(singleServer.getSaveProperties().getLevelName());
+            stream.switchServer(singleServer.getSaveProperties().getLevelName());
         }
     }
 
@@ -66,5 +67,15 @@ public class Mod extends InterChatMod implements ModInitializer, ModMenuApi {
     @Override
     public @NotNull AbstractWebSocketChatClient createWebSocketChatClient(@NotNull URI uri) {
         return new WebSocketChatClient(this, uri);
+    }
+
+    @Override
+    protected String verifyAddress() {
+        return ModConfig.verifyAddress;
+    }
+
+    @Override
+    Screen settings(Screen parent) {
+        return new ModConfigScreen(parent);
     }
 }

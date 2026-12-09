@@ -105,3 +105,8 @@ modrinth {
         required.project("fabric-api", "modmenu")
     }
 }
+
+sourceSets.main {
+    java.srcDir("../fabric-1/src/main/java")
+    java.srcDir("../fabric-1/1.16-1.17/src/main/java")
+}

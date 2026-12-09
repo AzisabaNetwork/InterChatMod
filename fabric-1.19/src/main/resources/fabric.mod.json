@@ -17,6 +17,9 @@
 	"entrypoints": {
 		"main": [
 			"net.azisaba.interchatmod.fabric.Mod"
+		],
+		"modmenu": [
+			"net.azisaba.interchatmod.fabric.ModMenuIntegration"
 		]
 	},
 	"mixins": [
@@ -25,7 +28,7 @@
 	"depends": {
 		"fabricloader": ">=0.14",
 		"fabric": ">=0.83",
-		"minecraft": ">=1.19.4",
+		"minecraft": ">=1.19.4 <1.20",
 		"java": ">=17",
 		"owo": ">=0.10.6"
 	}

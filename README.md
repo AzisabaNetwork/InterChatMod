@@ -8,8 +8,9 @@ Cross-server chat mod for Minecraft.
 
 ## ⚠️ Very Important
 
-After an API key has entered into the config (and saved), this mod will attempt to connect to `api-ktor.azisaba.net`
-to connect you to the InterChat server which we host on private infrastructure and Cloudflare (a third-party service).
+Run `/interchataccount` in-game and choose **Link Minecraft account**. The default API is `interchat-api.azisaba.net` and the default Minecraft verification proxy is `interchat-verify.azisaba.net`. For a custom deployment, configure both addresses. The same screen can revoke this client's session.
+
+Fabric 1.16.5 adds the bundled GTS Root R4 to the Java 8 trust store used for connections to the default InterChat API.
 
 Also, messages you sent to a guild will be logged to prevent abuse.
 See [Private Policy](https://www.azisaba.net/privacy-policy/) ([English translation](https://gist.github.com/acrylic-style/262d36c861678f31f104da87393fee61)) for details on what data we collect and how we use it.
@@ -18,9 +19,7 @@ If you are not comfortable with this, don't use this mod or, you can override th
 
 Deletion of your message data can be requested by contacting us at our [Discord server](https://azisaba.dev).
 
-This mod currently has the following limitations:
-- English support is experimental. Client-side is fully translated, but server-side is not. For example, command responses will be in Japanese.
-- Creation of guilds is not supported yet. You can only create guilds through the Minecraft server. If you are using the default API host, you can create guilds by connecting to the `mc.azisaba.net` and typing `/guild create <name>`.
+InterChat command responses and notifications follow Minecraft's language setting when connected to a server that supports translatable messages.
 
 ## Fabric
 
@@ -51,25 +50,26 @@ This mod currently has the following limitations:
 
 - [Mod Menu](https://modrinth.com/mod/modmenu)
 
-### 1.18.2 and below
+### 1.16.5, 1.17.1 and 1.18.2
 
 #### Required mods
 
 - [fabric-api](https://modrinth.com/mod/fabric-api)
 - [Mod Menu](https://modrinth.com/mod/modmenu)
 
-### Forge 1.15.2
+## Forge and NeoForge
 
-#### Required mods
+- Forge supports Minecraft 1.20.1.
+- NeoForge supports Minecraft 1.21.1, 26.2, 26.3, and 26.4.
+- The InterChat settings button in the Mods list opens the account screen.
 
-None. Use `/interchatconfig` to open the config screen.
+## How to use
 
-### How to use
-
-- Get an API key from the server. By default, you would need to connect to `mc.azisaba.net` and type `/apikey` in-game.
-    - Message from `/apikey` is not translated at time of writing. Sorry! Please click the message with the underline to copy the API key.
-- You may use Mod Menu to open the config screen if you have it installed. Otherwise, you can use `/reconnectinterchat <api key>` in-game. 
+- Use `/interchataccount` for account linking, unlinking, and settings. On Fabric, Mod Menu also opens the account screen.
+- Use `/reconnectinterchat` to reconnect with the linked account.
 - `/cgs <guild> [message]` to select a guild or chat in a guild.
+- `/cguild create <name>` to create and select a guild on a compatible InterChat server.
+- `/cguild delete` to review and confirm deletion of the currently selected guild if you are one of its owners.
 - `/cg <message>` to chat in the guild previously selected with `/cgs`.
 - `Chat without command` config to make default chat guild chat. Prefix with '!' to temporarily disable.
 
@@ -77,12 +77,8 @@ None. Use `/interchatconfig` to open the config screen.
 
 `./gradlew build`
 
-For a Fabric jar, you know what to do.
-
-For a Forge jar, you need to use `-srg` jar when you put it in your mods folder.
-
 ## Links
 
 - [InterChat](https://github.com/AzisabaNetwork/InterChat) – Server-side plugin for Spigot, Paper and Velocity.
-- [api](https://github.com/AzisabaNetwork/api/tree/ktor/server/src/main/kotlin/net/azisaba/api/server/interchat) – WebSocket-based API which actually powers InterChatMod.
+- [InterChatServer](https://github.com/AzisabaNetwork/InterChatServer) – HTTP and WebSocket API for InterChatMod.
 - [GuildChatDiscord](https://github.com/AzisabaNetwork/GuildChatDiscord) – Discord Bot for InterChat.

@@ -13,7 +13,7 @@ allprojects {
     }
 
     group = "net.azisaba.interchatmod"
-    version = "0.8.0-alpha.5"
+    version = "1.0.0-alpha.1"
 
     repositories {
         // mavenLocal()

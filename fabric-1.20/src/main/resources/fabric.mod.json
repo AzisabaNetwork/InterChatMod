@@ -17,6 +17,9 @@
 	"entrypoints": {
 		"main": [
 			"net.azisaba.interchatmod.fabric.Mod"
+		],
+		"modmenu": [
+			"net.azisaba.interchatmod.fabric.ModMenuIntegration"
 		]
 	},
 	"mixins": [

@@ -1,0 +1,18 @@
+modLoader = "javafml"
+loaderVersion = "[47,)"
+license = "MIT"
+
+[[mods]]
+modId = "interchatmod"
+version = "${version}"
+displayName = "InterChatMod"
+logoFile = "interchatmod.png"
+description = "Cross-server chat mod for Minecraft."
+displayTest = "IGNORE_SERVER_VERSION"
+
+[[dependencies.interchatmod]]
+modId = "minecraft"
+mandatory = true
+versionRange = "[${minecraftVersion}]"
+ordering = "NONE"
+side = "CLIENT"

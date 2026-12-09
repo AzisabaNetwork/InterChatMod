@@ -2,7 +2,7 @@ package net.azisaba.interchatmod.fabric;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
-import net.azisaba.interchatmod.common.util.Constants;
+import net.azisaba.interchatmod.common.AuthenticatedInterChatMod;
 import net.azisaba.interchatmod.common.util.LazyValue;
 import net.fabricmc.loader.api.FabricLoader;
 import org.jetbrains.annotations.NotNull;
@@ -17,12 +17,12 @@ public class ModConfig {
             new LazyValue<>(LazyValue.Mode.NON_BLOCKING, () -> new File(FabricLoader.getInstance().getConfigDir().toFile(), "interchatmod.json"));
 
     public static String apiHost = "";
-    public static String apiKey = "";
+    public static String verifyAddress = "";
     public static boolean hideEverything = false;
     public static boolean chatWithoutCommand = false;
 
     public static @NotNull String getEffectiveApiHost() {
-        return apiHost.isEmpty() ? Constants.DEFAULT_API_HOST : apiHost;
+        return apiHost.isEmpty() ? AuthenticatedInterChatMod.API_HOST : apiHost;
     }
 
     @SuppressWarnings("ResultOfMethodCallIgnored")
@@ -39,7 +39,7 @@ public class ModConfig {
             prepareFile();
             JsonObject object = new JsonObject();
             object.addProperty("apiHost", apiHost);
-            object.addProperty("apiKey", apiKey);
+            object.addProperty("verifyAddress", verifyAddress);
             object.addProperty("hideEverything", hideEverything);
             object.addProperty("chatWithoutCommand", chatWithoutCommand);
             Files.write(file.get().toPath(), new Gson().toJson(object).getBytes(StandardCharsets.UTF_8));
@@ -55,8 +55,8 @@ public class ModConfig {
             if (object.has("apiHost")) {
                 apiHost = object.get("apiHost").getAsString();
             }
-            if (object.has("apiKey")) {
-                apiKey = object.get("apiKey").getAsString();
+            if (object.has("verifyAddress")) {
+                verifyAddress = object.get("verifyAddress").getAsString();
             }
             if (object.has("hideEverything")) {
                 hideEverything = object.get("hideEverything").getAsBoolean();

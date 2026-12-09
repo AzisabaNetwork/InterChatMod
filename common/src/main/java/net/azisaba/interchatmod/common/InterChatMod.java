@@ -2,6 +2,7 @@ package net.azisaba.interchatmod.common;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
+import com.mojang.brigadier.suggestion.SuggestionProvider;
 import net.azisaba.interchatmod.common.config.ModConfigAccessor;
 import net.azisaba.interchatmod.common.entity.Actor;
 import net.azisaba.interchatmod.common.model.Guild;
@@ -20,6 +21,10 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
+import javax.net.ssl.HttpsURLConnection;
+import javax.net.ssl.SSLSocketFactory;
+import org.java_websocket.exceptions.WebsocketNotConnectedException;
 
 public abstract class InterChatMod {
     protected static final Logger LOGGER = LoggerFactory.getLogger("InterChatMod");
@@ -29,18 +34,50 @@ public abstract class InterChatMod {
     protected final @NotNull Set<@NotNull Guild> guilds = Collections.synchronizedSet(new HashSet<>());
     protected final @NotNull Map<@NotNull Long, @NotNull Set<@NotNull GuildMember>> guildMembers = new ConcurrentHashMap<>();
     protected final @NotNull Map<@NotNull String, @NotNull File> screenshots = new ConcurrentHashMap<>();
-    protected @Nullable AbstractWebSocketChatClient client;
+    protected volatile @Nullable AbstractWebSocketChatClient client;
 
     public abstract @NotNull ModConfigAccessor getConfig();
 
     public abstract @NotNull Actor adaptActor(@NotNull Object actor);
 
+    public @NotNull SuggestionProvider<Object> adaptSuggestionProvider(@NotNull SuggestionProvider<Object> provider) {
+        return provider;
+    }
+
     public abstract void execute(@NotNull Runnable runnable);
+
+    public abstract void confirmGuildDeletion(@NotNull String guildName, @NotNull Runnable onConfirm);
 
     public abstract @NotNull AbstractWebSocketChatClient createWebSocketChatClient(@NotNull URI uri);
 
-    public boolean supportsSecureConnection() {
-        return true;
+    protected abstract @Nullable String credential(String host) throws IOException;
+
+    public abstract void accessRejected(String token);
+
+    public String apiPath(String route) {
+        return "/v1/" + route;
+    }
+
+    protected @Nullable SSLSocketFactory tlsSocketFactory(String host) throws IOException {
+        return null;
+    }
+
+    private HttpURLConnection openRequest(String route) throws IOException {
+        return openRequest(getConfig().getEffectiveApiHost(), route);
+    }
+
+    private HttpURLConnection openRequest(String host, String route) throws IOException {
+        String token = credential(host);
+        if (token == null) throw new IOException("InterChat account is not linked");
+        String url = "https://" + host + apiPath(route);
+        HttpsURLConnection connection = (HttpsURLConnection) new URL(url).openConnection();
+        SSLSocketFactory tls = tlsSocketFactory(host);
+        if (tls != null) connection.setSSLSocketFactory(tls);
+        connection.setInstanceFollowRedirects(false);
+        connection.setConnectTimeout(10_000);
+        connection.setReadTimeout(15_000);
+        connection.setRequestProperty("Authorization", "Bearer " + token);
+        return connection;
     }
 
     public void initialize() {
@@ -50,54 +87,106 @@ public abstract class InterChatMod {
         timer.schedule(new TimerTask() {
             @Override
             public void run() {
-                if (getConfig().getApiKey().isEmpty()) return;
-                try {
-                    Gson gson = new Gson();
-                    JsonArray arr = gson.fromJson(makeRequest("interchat/guilds/list"), JsonArray.class);
-                    Set<Guild> localGuilds = Guild.getGuildsFromArray(arr);
-                    getGuilds().clear();
-                    getGuilds().addAll(localGuilds);
-                    for (Guild guild : localGuilds) {
-                        JsonArray membersArray = gson.fromJson(makeRequest("interchat/guilds/" + guild.id() + "/members"), JsonArray.class);
-                        guildMembers.put(guild.id(), GuildMember.getGuildMembersFromArray(membersArray));
-                    }
-                    for (Set<GuildMember> memberSet : guildMembers.values()) {
-                        for (GuildMember member : memberSet) {
-                            getKnownPlayers().add(member.name());
-                        }
-                    }
-                } catch (Exception e) {
-                    getLogger().error("Failed to fetch guild list", e);
-                }
+                refreshGuilds();
             }
         }, 1000 * 30, 1000 * 30);
 
         reconnect();
     }
 
+    void scheduleGuildRefresh(AbstractWebSocketChatClient stream) {
+        timer.schedule(new TimerTask() {
+            @Override
+            public void run() {
+                if (isCurrentStream(stream)) refreshGuilds();
+            }
+        }, 0);
+    }
+
+    private void refreshGuilds() {
+        try {
+            String token = credential(getConfig().getEffectiveApiHost());
+            if (token == null || token.isEmpty()) return;
+            Gson gson = new Gson();
+            JsonArray arr = gson.fromJson(makeRequest("guilds/list"), JsonArray.class);
+            Set<Guild> localGuilds = Guild.getGuildsFromArray(arr);
+            getGuilds().clear();
+            getGuilds().addAll(localGuilds);
+            for (Guild guild : localGuilds) {
+                JsonArray membersArray = gson.fromJson(makeRequest("guilds/" + guild.id() + "/members"), JsonArray.class);
+                guildMembers.put(guild.id(), GuildMember.getGuildMembersFromArray(membersArray));
+            }
+            for (Set<GuildMember> memberSet : guildMembers.values()) {
+                for (GuildMember member : memberSet) {
+                    getKnownPlayers().add(member.name());
+                }
+            }
+        } catch (Exception e) {
+            getLogger().error("Failed to fetch guild list", e);
+        }
+    }
+
     protected @NotNull String makeRequest(String path) throws IOException {
-        String protocol = supportsSecureConnection() ? "https" : "http";
-        String url = protocol + "://" + getConfig().getEffectiveApiHost() + "/" + path;
-        HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
-        connection.addRequestProperty("Authorization", "Bearer " + getConfig().getApiKey());
-        return ByteStreams.readString(connection.getInputStream(), StandardCharsets.UTF_8);
+        return makeRequest(getConfig().getEffectiveApiHost(), path);
+    }
+
+    private @NotNull String makeRequest(String host, String path) throws IOException {
+        HttpURLConnection connection = openRequest(host, path);
+        try (java.io.InputStream input = connection.getInputStream()) {
+            return ByteStreams.readString(input, StandardCharsets.UTF_8);
+        } finally {
+            connection.disconnect();
+        }
     }
 
     public void reconnect() {
         try {
-            if (client != null) {
-                client.close();
-            }
+            closeStream();
+            String host = getConfig().getEffectiveApiHost();
+            String token = credential(host);
+            if (token == null) return;
             System.out.println("Attempting to connect to the server");
-            // it has to be insecure url, java 8 does not have a required ssl certificate,
-            // and we had to disable Automatic HTTPS Rewrites on Cloudflare settings :<
-            String protocol = supportsSecureConnection() ? "wss" : "ws";
-            URI uri = new URI(protocol + "://" + getConfig().getEffectiveApiHost() + "/interchat/stream?server=dummy");
+            URI uri = new URI("wss://" + host + apiPath("stream") + "?server=dummy&translatable=1");
             client = createWebSocketChatClient(uri);
-            client.connectBlocking();
+            SSLSocketFactory tls = tlsSocketFactory(host);
+            if (tls != null) client.setSocketFactory(tls);
+            client.setAccessToken(token);
+            client.connect();
         } catch (Exception e) {
             getLogger().error("Failed to establish WebSocket session", e);
         }
+    }
+
+    protected void closeStream() {
+        AbstractWebSocketChatClient previous = client;
+        client = null;
+        if (previous != null) previous.close();
+    }
+
+    public boolean isCurrentStream(AbstractWebSocketChatClient stream) {
+        return client == stream;
+    }
+
+    public void lookupGuildForDeletion(AbstractWebSocketChatClient stream, long guildId, Consumer<@Nullable Guild> result) {
+        timer.schedule(new TimerTask() {
+            @Override
+            public void run() {
+                Guild target = null;
+                if (isCurrentStream(stream)) {
+                    try {
+                        String host = stream.getURI().getRawAuthority();
+                        JsonArray response = new Gson().fromJson(makeRequest(host, "guilds/list"), JsonArray.class);
+                        target = Guild.getGuildsFromArray(response).stream()
+                                .filter(guild -> guild.id() == guildId && !guild.deleted())
+                                .findFirst().orElse(null);
+                    } catch (Exception e) {
+                        getLogger().error("Failed to look up the guild to confirm deletion", e);
+                    }
+                }
+                Guild guild = target;
+                execute(() -> result.accept(guild));
+            }
+        }, 0);
     }
 
     /**
@@ -107,15 +196,20 @@ public abstract class InterChatMod {
      * @throws IOException If an I/O error occurs
      */
     public @NotNull String uploadImage(byte @NotNull [] data) throws IOException {
-        String protocol = supportsSecureConnection() ? "https" : "http";
-        String url = protocol + "://" + getConfig().getEffectiveApiHost() + "/interchat/upload_image";
-        HttpURLConnection connection = (HttpURLConnection) URI.create(url).toURL().openConnection();
-        connection.addRequestProperty("Authorization", "Bearer " + getConfig().getApiKey());
+        HttpURLConnection connection = openRequest("upload_image");
         connection.setDoOutput(true);
         connection.setRequestMethod("POST");
         connection.setRequestProperty("Content-Type", "image/png");
-        connection.getOutputStream().write(data);
-        return new String(ByteStreams.readFully(connection.getInputStream()), StandardCharsets.UTF_8);
+        try {
+            try (java.io.OutputStream output = connection.getOutputStream()) {
+                output.write(data);
+            }
+            try (java.io.InputStream input = connection.getInputStream()) {
+                return ByteStreams.readString(input, StandardCharsets.UTF_8);
+            }
+        } finally {
+            connection.disconnect();
+        }
     }
 
     public @NotNull Logger getLogger() {
@@ -143,6 +237,8 @@ public abstract class InterChatMod {
     }
 
     public @NotNull AbstractWebSocketChatClient getWebSocketChatClient() {
-        return Objects.requireNonNull(client);
+        AbstractWebSocketChatClient stream = client;
+        if (stream == null || !stream.isReady()) throw new WebsocketNotConnectedException();
+        return stream;
     }
 }

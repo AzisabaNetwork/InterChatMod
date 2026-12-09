@@ -1,6 +1,7 @@
 package net.azisaba.interchatmod.common;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
@@ -20,8 +21,17 @@ public abstract class AbstractWebSocketChatClient extends WebSocketClient {
     protected final LegacyComponentSerializer legacyComponentSerializer =
             LegacyComponentSerializer.builder().extractUrls().character('§').build();
     protected final Gson gson = new Gson();
-    private long openAt;
-    private long selectedGuild = -1;
+    private volatile long selectedGuild = -1;
+    private String accessToken;
+    private volatile boolean authenticated;
+
+    void setAccessToken(String token) {
+        accessToken = token;
+    }
+
+    public boolean isReady() {
+        return isOpen() && authenticated;
+    }
 
     public AbstractWebSocketChatClient(@NotNull InterChatMod mod, @NotNull URI uri) {
         super(uri);
@@ -48,10 +58,9 @@ public abstract class AbstractWebSocketChatClient extends WebSocketClient {
 
     @Override
     public void onOpen(ServerHandshake handshakedata) {
-        openAt = System.currentTimeMillis();
-        auth(mod.getConfig().getApiKey());
-        trySwitch();
-        sendMessage(Component.translatable("generic.connected"));
+        JsonObject packet = createPacket("auth");
+        packet.addProperty("access_token", accessToken);
+        send(gson.toJson(packet));
     }
 
     @Override
@@ -69,29 +78,48 @@ public abstract class AbstractWebSocketChatClient extends WebSocketClient {
             sendMessage(GsonComponentSerializer.gson().deserialize(obj.get("json").getAsString()));
         }
         if (type.equals("error_message")) {
-            sendMessage(Component.translatable("generic.error_from_server", Component.text(obj.get("message").getAsString())).color(NamedTextColor.RED));
+            JsonElement json = obj.get("json");
+            Component error = json == null || json.isJsonNull()
+                    ? Component.text(obj.get("message").getAsString())
+                    : GsonComponentSerializer.gson().deserialize(json.getAsString());
+            sendMessage(Component.translatable("generic.error_from_server", error).color(NamedTextColor.RED));
         }
         if (type.equals("guild")) {
-            selectedGuild = obj.get("guildId").getAsLong();
+            if (!mod.isCurrentStream(this)) return;
+            long guildId = obj.get("guildId").getAsLong();
+            long previousGuild = selectedGuild;
+            selectedGuild = guildId;
+            if (!authenticated) {
+                authenticated = true;
+                trySwitch();
+                sendMessage(Component.translatable("generic.connected"));
+            } else if (guildId != previousGuild && guildId != -1
+                    && mod.getGuilds().stream().noneMatch(guild -> guild.id() == guildId)) {
+                mod.scheduleGuildRefresh(this);
+            }
+        }
+        if (type.equals("guild_deleted") && mod.isCurrentStream(this)) {
+            long guildId = obj.get("guildId").getAsLong();
+            boolean wasSelected = selectedGuild == guildId;
+            if (wasSelected) selectedGuild = -1;
+            boolean removedGuild = mod.getGuilds().removeIf(guild -> guild.id() == guildId);
+            boolean removedMembers = mod.getGuildMembers().remove(guildId) != null;
+            if (wasSelected || removedGuild || removedMembers) mod.scheduleGuildRefresh(this);
         }
     }
 
     @Override
     public void onClose(int code, String reason, boolean remote) {
-        if (System.currentTimeMillis() - openAt < 1000) {
-            sendMessage(Component.translatable("generic.disconnected_check_api_key"));
-            return;
+        if (!mod.isCurrentStream(this)) return;
+        if (code == 1008 || "Failed to authenticate you.".equals(reason)) {
+            mod.accessRejected(accessToken);
         }
-        if (remote) {
-            sendMessage(Component.translatable("generic.disconnected"));
-            scheduleReconnect();
-        }
+        scheduleReconnect();
     }
 
     @Override
     public void onError(Exception ex) {
         mod.getLogger().error("WebSocket error", ex);
-        sendMessage(Component.translatable("generic.error_in_connection", Component.text(ex.getMessage())).color(NamedTextColor.RED));
     }
 
     public long getSelectedGuild() {
@@ -104,12 +132,6 @@ public abstract class AbstractWebSocketChatClient extends WebSocketClient {
         return obj;
     }
 
-    public void auth(String key) {
-        JsonObject obj = createPacket("auth");
-        obj.addProperty("key", key);
-        send(gson.toJson(obj));
-    }
-
     public void switchServer(String server) {
         JsonObject obj = createPacket("switch_server");
         obj.addProperty("server", server);
@@ -119,6 +141,18 @@ public abstract class AbstractWebSocketChatClient extends WebSocketClient {
     public void selectGuild(long id) {
         JsonObject obj = createPacket("select");
         obj.addProperty("guildId", id);
+        send(gson.toJson(obj));
+    }
+
+    public void createGuild(@NotNull String name) {
+        JsonObject obj = createPacket("create");
+        obj.addProperty("name", name);
+        send(gson.toJson(obj));
+    }
+
+    public void deleteGuild(long guildId) {
+        JsonObject obj = createPacket("delete");
+        obj.addProperty("guildId", guildId);
         send(gson.toJson(obj));
     }
 

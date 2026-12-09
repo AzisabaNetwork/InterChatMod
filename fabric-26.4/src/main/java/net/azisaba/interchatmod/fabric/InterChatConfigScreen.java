@@ -1,5 +1,7 @@
 package net.azisaba.interchatmod.fabric;
 
+import net.azisaba.interchatmod.minecraft.ModConfig;
+
 import dev.isxander.yacl3.api.ConfigCategory;
 import dev.isxander.yacl3.api.Option;
 import dev.isxander.yacl3.api.OptionDescription;
@@ -29,9 +31,9 @@ final class InterChatConfigScreen {
                                 .controller(StringControllerBuilder::create)
                                 .build())
                         .option(Option.<String>createBuilder()
-                                .name(Component.translatable(OPTION_KEY + "apiKey"))
-                                .description(description("apiKey"))
-                                .binding("", () -> config.apiKey, value -> config.apiKey = value)
+                                .name(Component.translatable(OPTION_KEY + "verifyAddress"))
+                                .description(description("verifyAddress"))
+                                .binding("", () -> config.verifyAddress, value -> config.verifyAddress = value)
                                 .controller(StringControllerBuilder::create)
                                 .build())
                         .option(Option.<Boolean>createBuilder()

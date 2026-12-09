@@ -3,6 +3,7 @@ package net.azisaba.interchatmod.common.commands;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import net.azisaba.interchatmod.common.AbstractWebSocketChatClient;
 import net.azisaba.interchatmod.common.InterChatMod;
 import net.azisaba.interchatmod.common.command.ActorLiteralArgumentBuilder;
 import net.azisaba.interchatmod.common.command.InterChatCommand;
@@ -17,6 +18,7 @@ import net.kyori.adventure.text.JoinConfiguration;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
+import org.java_websocket.exceptions.WebsocketNotConnectedException;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.File;
@@ -36,6 +38,20 @@ public class ClientGuildCommand implements InterChatCommand {
     @Override
     public @NotNull ActorLiteralArgumentBuilder builder(@NotNull InterChatMod mod) {
         return literal(mod, "cguild")
+                .then(literal(mod, "create")
+                        .then(argument(mod, "name", StringArgumentType.word())
+                                .executes(ctx -> {
+                                    try {
+                                        mod.getWebSocketChatClient().createGuild(StringArgumentType.getString(ctx, "name"));
+                                        return 1;
+                                    } catch (WebsocketNotConnectedException e) {
+                                        ctx.getSource().sendError(Component.translatable("generic.not_connected"));
+                                        return 0;
+                                    }
+                                })
+                        )
+                )
+                .then(literal(mod, "delete").executes(ctx -> executeDelete(mod, ctx.getSource())))
                 .then(literal(mod, "invite")
                         .then(argument(mod, "player", StringArgumentType.word())
                                 .executes(ctx -> {
@@ -169,6 +185,42 @@ public class ClientGuildCommand implements InterChatCommand {
                 ;
     }
 
+    private static int executeDelete(InterChatMod mod, Actor source) {
+        try {
+            AbstractWebSocketChatClient client = mod.getWebSocketChatClient();
+            long guildId = client.getSelectedGuild();
+            if (guildId == -1) {
+                source.sendError(Component.translatable("interchat.server.guild.not_selected"));
+                return 0;
+            }
+            mod.lookupGuildForDeletion(client, guildId, guild -> {
+                if (!mod.isCurrentStream(client) || client.getSelectedGuild() != guildId) {
+                    source.sendError(Component.translatable("interchat.server.guild.delete.selection_changed"));
+                } else if (guild == null || guild.name().isEmpty()) {
+                    source.sendError(Component.translatable("interchat.guild.delete.name_unavailable"));
+                } else {
+                    mod.confirmGuildDeletion(guild.name(), () -> deleteConfirmedGuild(mod, source, client, guildId));
+                }
+            });
+            return 1;
+        } catch (WebsocketNotConnectedException e) {
+            source.sendError(Component.translatable("generic.not_connected"));
+            return 0;
+        }
+    }
+
+    private static void deleteConfirmedGuild(InterChatMod mod, Actor source, AbstractWebSocketChatClient client, long guildId) {
+        try {
+            if (mod.getWebSocketChatClient() != client || client.getSelectedGuild() != guildId) {
+                source.sendError(Component.translatable("interchat.server.guild.delete.selection_changed"));
+                return;
+            }
+            client.deleteGuild(guildId);
+        } catch (WebsocketNotConnectedException e) {
+            source.sendError(Component.translatable("generic.not_connected"));
+        }
+    }
+
     private static int executeInfo(InterChatMod mod, Actor source) {
         Guild guild = mod.getGuilds().stream().filter(g -> g.id() == mod.getWebSocketChatClient().getSelectedGuild()).findAny().orElse(null);
         if (guild == null) {
@@ -253,7 +305,7 @@ public class ClientGuildCommand implements InterChatCommand {
                     return;
                 }
                 String imageUuid = obj.get("uuid").getAsString();
-                mod.getWebSocketChatClient().sendMessageToGuild(null, "https://" + mod.getConfig().getEffectiveApiHost() + "/interchat/image?key=" + imageUuid);
+                mod.getWebSocketChatClient().sendMessageToGuild(null, "https://" + mod.getConfig().getEffectiveApiHost() + mod.apiPath("image") + "?key=" + imageUuid);
             } catch (IOException e) {
                 throw new RuntimeException(e);
             }

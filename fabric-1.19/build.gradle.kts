@@ -18,6 +18,9 @@ repositories {
     // See https://docs.gradle.org/current/userguide/declaring_repositories.html
     // for more information about repositories.
     maven { url = uri("https://maven.wispforest.io") }
+    maven("https://maven.terraformersmc.com/releases/") {
+        content { includeModule("com.terraformersmc", "modmenu") }
+    }
 }
 
 dependencies {
@@ -30,6 +33,7 @@ dependencies {
     modImplementation("net.fabricmc.fabric-api:fabric-api:$fabricVersion")
 
     modImplementation("io.wispforest:owo-lib:0.10.6+1.19.4")
+    modImplementation("com.terraformersmc:modmenu:6.3.1")
     annotationProcessor("io.wispforest:owo-lib:0.10.6+1.19.4")
 
     // Uncomment the following line to enable the deprecated Fabric API modules.
@@ -106,4 +110,9 @@ modrinth {
         required.project("fabric-api", "owo-lib")
         optional.project("modmenu")
     }
+}
+
+sourceSets.main {
+    java.srcDir("../fabric-1/src/main/java")
+    java.srcDir("../fabric-1/modern-ui/src/main/java")
 }
