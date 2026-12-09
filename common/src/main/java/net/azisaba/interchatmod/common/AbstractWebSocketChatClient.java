@@ -1,6 +1,7 @@
 package net.azisaba.interchatmod.common;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
@@ -77,7 +78,11 @@ public abstract class AbstractWebSocketChatClient extends WebSocketClient {
             sendMessage(GsonComponentSerializer.gson().deserialize(obj.get("json").getAsString()));
         }
         if (type.equals("error_message")) {
-            sendMessage(Component.translatable("generic.error_from_server", Component.text(obj.get("message").getAsString())).color(NamedTextColor.RED));
+            JsonElement json = obj.get("json");
+            Component error = json == null || json.isJsonNull()
+                    ? Component.text(obj.get("message").getAsString())
+                    : GsonComponentSerializer.gson().deserialize(json.getAsString());
+            sendMessage(Component.translatable("generic.error_from_server", error).color(NamedTextColor.RED));
         }
         if (type.equals("guild")) {
             if (!mod.isCurrentStream(this)) return;

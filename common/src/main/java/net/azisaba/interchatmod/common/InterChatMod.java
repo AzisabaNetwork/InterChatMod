@@ -136,7 +136,7 @@ public abstract class InterChatMod {
             String token = credential(host);
             if (token == null) return;
             System.out.println("Attempting to connect to the server");
-            URI uri = new URI("wss://" + host + apiPath("stream") + "?server=dummy");
+            URI uri = new URI("wss://" + host + apiPath("stream") + "?server=dummy&translatable=1");
             client = createWebSocketChatClient(uri);
             SSLSocketFactory tls = tlsSocketFactory(host);
             if (tls != null) client.setSocketFactory(tls);

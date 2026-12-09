@@ -19,8 +19,7 @@ If you are not comfortable with this, don't use this mod or, you can override th
 
 Deletion of your message data can be requested by contacting us at our [Discord server](https://azisaba.dev).
 
-This mod currently has the following limitations:
-- English support is experimental. Client-side is fully translated, but server-side is not. For example, command responses will be in Japanese.
+InterChat command responses and notifications follow Minecraft's language setting when connected to a server that supports translatable messages.
 
 ## Fabric
 
