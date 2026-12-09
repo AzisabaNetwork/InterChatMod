@@ -1,0 +1,6 @@
+{
+  "required": true,
+  "package": "net.azisaba.interchatmod.neoforge.mixin",
+  "client": ["LoginQueryPacketMixin"],
+  "injectors": {"defaultRequire": 1}
+}

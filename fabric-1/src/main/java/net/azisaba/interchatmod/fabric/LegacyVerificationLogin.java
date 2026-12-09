@@ -2,6 +2,7 @@ package net.azisaba.interchatmod.fabric;
 
 import net.azisaba.interchatmod.common.AuthenticatedInterChatMod.VerificationFailure;
 import net.azisaba.interchatmod.common.InterChatSession;
+import net.azisaba.interchatmod.common.VerificationApproval;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.network.ClientConnection;
 import net.minecraft.network.PacketByteBuf;
@@ -79,15 +80,14 @@ final class LegacyVerificationLogin {
     void receiveDisconnect(ClientConnection connection, Text reason) {
         String key = LegacyMinecraft.translationKey(reason);
         if (APPROVED.equals(key)) {
-            if (answered && authenticating && connection.isEncrypted()) {
-                Object[] args = LegacyMinecraft.translationArgs(reason);
-                if (args.length == 1) {
-                    Object arg = args[0];
-                    String code = arg instanceof Text ? ((Text) arg).getString() : arg instanceof String ? (String) arg : "";
-                    if (InterChatSession.isToken(code)) result.complete(code);
-                }
+            String code = VerificationApproval.exchangeCode(answered, authenticating, connection.isEncrypted(),
+                    LegacyMinecraft.translationArgs(reason),
+                    arg -> arg instanceof Text ? ((Text) arg).getString() : arg instanceof String ? (String) arg : "");
+            if (code != null) {
+                result.complete(code);
+            } else {
+                fail("invalid_approval");
             }
-            fail("invalid_approval");
         } else if (FAILED.equals(key)) {
             fail("approval_denied");
         } else if (key == null && MOD_REQUIRED.equals(reason.getString())) {

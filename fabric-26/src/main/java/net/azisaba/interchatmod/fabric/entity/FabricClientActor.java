@@ -1,7 +1,7 @@
 package net.azisaba.interchatmod.fabric.entity;
 
 import net.azisaba.interchatmod.common.entity.Actor;
-import net.azisaba.interchatmod.fabric.ComponentJson;
+import net.azisaba.interchatmod.minecraft.ComponentJson;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import org.jetbrains.annotations.NotNull;
 

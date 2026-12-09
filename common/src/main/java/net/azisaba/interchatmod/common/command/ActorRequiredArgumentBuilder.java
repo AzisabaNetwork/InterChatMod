@@ -20,7 +20,8 @@ public class ActorRequiredArgumentBuilder<T> extends ActorArgumentBuilder<ActorR
 
     @NotNull
     public ActorRequiredArgumentBuilder<T> suggests(@NotNull SuggestionProvider<Actor> provider) {
-        builder.suggests((ctx, b) -> provider.getSuggestions(adaptContext(ctx), b));
+        builder.suggests(mod.adaptSuggestionProvider((context, suggestions) ->
+                provider.getSuggestions(adaptContext(context), suggestions)));
         return getThis();
     }
 

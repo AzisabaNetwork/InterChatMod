@@ -2,6 +2,7 @@ package net.azisaba.interchatmod.common;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
+import com.mojang.brigadier.suggestion.SuggestionProvider;
 import net.azisaba.interchatmod.common.config.ModConfigAccessor;
 import net.azisaba.interchatmod.common.entity.Actor;
 import net.azisaba.interchatmod.common.model.Guild;
@@ -37,6 +38,10 @@ public abstract class InterChatMod {
     public abstract @NotNull ModConfigAccessor getConfig();
 
     public abstract @NotNull Actor adaptActor(@NotNull Object actor);
+
+    public @NotNull SuggestionProvider<Object> adaptSuggestionProvider(@NotNull SuggestionProvider<Object> provider) {
+        return provider;
+    }
 
     public abstract void execute(@NotNull Runnable runnable);
 

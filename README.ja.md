@@ -8,9 +8,9 @@
 
 ## ⚠️ とても重要
 
-Fabric 版は、Minecraft アカウントの連携後に InterChat API へ HTTPS と WSS で接続します。
+Minecraft アカウントの連携後に InterChat API へ HTTPS と WSS で接続します。
 
-### Minecraft アカウント連携（Fabric）
+### Minecraft アカウント連携
 
 1. ゲーム内で `/interchataccount` を実行します。
 2. 「Minecraft アカウントを連携」を選び、接続先を確認して同意します。起動中の Minecraft アカウントで本人確認します。
@@ -68,9 +68,15 @@ Fabric 1.16.5 は既定の InterChat API に接続するとき、Java 8 の信�
 - [fabric-api](https://modrinth.com/mod/fabric-api)
 - [Mod Menu](https://modrinth.com/mod/modmenu)
 
-### 使い方
+## Forge と NeoForge
 
-- Fabric 版は `/interchataccount` から連携・解除と設定を開けます。Mod Menu からも設定を開けます。
+- Forge は Minecraft 1.20.1 に対応します。
+- NeoForge は Minecraft 1.21.1、26.2、26.3、26.4 に対応します。
+- Mods 一覧の InterChat の設定ボタンからアカウント画面を開けます。
+
+## 使い方
+
+- `/interchataccount` から連携・解除と設定を開けます。Fabric 版では Mod Menu からもアカウント画面を開けます。
 - `/reconnectinterchat` で連携済みアカウントを使って再接続します。
 - `/cgs <ギルド> [メッセージ]`でギルドの選択、もしくはメッセージがある場合はメッセージを送信します。
 - `/cg <メッセージ>`で選択したギルドにメッセージを送信します。

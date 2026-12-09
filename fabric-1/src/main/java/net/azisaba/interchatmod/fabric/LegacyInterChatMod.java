@@ -4,7 +4,7 @@ import net.azisaba.interchatmod.common.AuthenticatedInterChatMod;
 import net.azisaba.interchatmod.common.command.ActorLiteralArgumentBuilder;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.ConfirmScreen;
-import net.minecraft.client.gui.screen.DisconnectedScreen;
+import net.minecraft.client.gui.screen.NoticeScreen;
 import net.minecraft.client.gui.screen.Screen;
 
 import java.util.UUID;
@@ -18,7 +18,7 @@ abstract class LegacyInterChatMod extends AuthenticatedInterChatMod {
         execute(() -> {
             MinecraftClient minecraft = MinecraftClient.getInstance();
             if (minecraft.currentScreen == current) {
-                LegacyMinecraft.open(minecraft, new DisconnectedScreen(parent,
+                LegacyMinecraft.open(minecraft, new NoticeScreen(() -> LegacyMinecraft.open(minecraft, parent),
                         LegacyMinecraft.text("interchat.auth.title"), LegacyMinecraft.text(key)));
             } else if (minecraft.player != null) {
                 minecraft.inGameHud.getChatHud().addMessage(LegacyMinecraft.text(key));

@@ -1,5 +1,7 @@
 package net.azisaba.interchatmod.fabric;
 
+import net.azisaba.interchatmod.minecraft.ModConfig;
+
 import dev.isxander.yacl3.api.ConfigCategory;
 import dev.isxander.yacl3.api.Option;
 import dev.isxander.yacl3.api.OptionDescription;

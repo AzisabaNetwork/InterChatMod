@@ -51,6 +51,9 @@ dependencies {
 sourceSets {
     main {
         java.srcDir("../fabric-26/src/main/java")
+        java.srcDir("../minecraft-client/src/main/java")
+        java.srcDir("../minecraft-26/src/main/java")
+        java.srcDir("../minecraft-26/26.4/src/main/java")
         java.exclude("**/ModMenuIntegration.java")
     }
 }

@@ -48,7 +48,10 @@ dependencies {
 sourceSets {
     main {
         java.srcDir("../fabric-26/src/main/java")
-        java.srcDir("../fabric-26/src/clothConfig/java")
+        java.srcDir("../minecraft-client/src/main/java")
+        java.srcDir("../minecraft-26/src/main/java")
+        java.srcDir("../minecraft-26/pre-26.4/src/main/java")
+        java.srcDir("../fabric-26/pre-26.4/src/main/java")
     }
 }
 

@@ -8,7 +8,7 @@ Cross-server chat mod for Minecraft.
 
 ## ⚠️ Very Important
 
-On Fabric, run `/interchataccount` in-game and choose **Link Minecraft account**. The default API is `interchat-api.azisaba.net` and the default Minecraft verification proxy is `interchat-verify.azisaba.net`. For a custom deployment, configure both addresses. The same screen can revoke this client's session.
+Run `/interchataccount` in-game and choose **Link Minecraft account**. The default API is `interchat-api.azisaba.net` and the default Minecraft verification proxy is `interchat-verify.azisaba.net`. For a custom deployment, configure both addresses. The same screen can revoke this client's session.
 
 Fabric 1.16.5 adds the bundled GTS Root R4 to the Java 8 trust store used for connections to the default InterChat API.
 
@@ -59,9 +59,15 @@ This mod currently has the following limitations:
 - [fabric-api](https://modrinth.com/mod/fabric-api)
 - [Mod Menu](https://modrinth.com/mod/modmenu)
 
-### How to use
+## Forge and NeoForge
 
-- On Fabric, use `/interchataccount` for account linking, unlinking, and settings. Mod Menu can also open the mod's settings.
+- Forge supports Minecraft 1.20.1.
+- NeoForge supports Minecraft 1.21.1, 26.2, 26.3, and 26.4.
+- The InterChat settings button in the Mods list opens the account screen.
+
+## How to use
+
+- Use `/interchataccount` for account linking, unlinking, and settings. On Fabric, Mod Menu also opens the account screen.
 - Use `/reconnectinterchat` to reconnect with the linked account.
 - `/cgs <guild> [message]` to select a guild or chat in a guild.
 - `/cg <message>` to chat in the guild previously selected with `/cgs`.

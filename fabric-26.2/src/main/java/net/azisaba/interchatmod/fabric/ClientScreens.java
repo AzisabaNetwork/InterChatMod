@@ -13,4 +13,8 @@ final class ClientScreens {
     static void open(Minecraft minecraft, Screen screen) {
         minecraft.gui.setScreen(screen);
     }
+
+    static Screen settings(Screen parent) {
+        return ClothConfigScreen.create(parent);
+    }
 }
