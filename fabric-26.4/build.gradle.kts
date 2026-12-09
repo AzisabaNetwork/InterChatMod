@@ -12,6 +12,10 @@ val adventureVersion by project.properties
 
 repositories {
     mavenCentral()
+    maven {
+        url = uri("https://api.modrinth.com/maven")
+        content { includeModule("maven.modrinth", "yacl") }
+    }
     maven { url = uri("https://maven.terraformersmc.com/releases/") }
 }
 
@@ -19,6 +23,7 @@ dependencies {
     minecraft("com.mojang:minecraft:$minecraftVersion")
     implementation("net.fabricmc:fabric-loader:$loaderVersion")
     implementation("net.fabricmc.fabric-api:fabric-api:$fabricVersion")
+    implementation("maven.modrinth:yacl:3.9.12+26.4-fabric")
     implementation("com.terraformersmc:modmenu:22.0.0-beta.2")
 
     implementation(project(":common"))
@@ -91,7 +96,7 @@ modrinth {
     gameVersions.add(minecraftVersion)
     loaders.add("fabric")
     dependencies {
-        required.project("fabric-api")
+        required.project("fabric-api", "yacl")
         optional.project("modmenu")
     }
 }
