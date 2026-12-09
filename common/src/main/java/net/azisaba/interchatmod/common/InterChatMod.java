@@ -81,30 +81,43 @@ public abstract class InterChatMod {
         timer.schedule(new TimerTask() {
             @Override
             public void run() {
-                try {
-                    String token = credential(getConfig().getEffectiveApiHost());
-                    if (token == null || token.isEmpty()) return;
-                    Gson gson = new Gson();
-                    JsonArray arr = gson.fromJson(makeRequest("guilds/list"), JsonArray.class);
-                    Set<Guild> localGuilds = Guild.getGuildsFromArray(arr);
-                    getGuilds().clear();
-                    getGuilds().addAll(localGuilds);
-                    for (Guild guild : localGuilds) {
-                        JsonArray membersArray = gson.fromJson(makeRequest("guilds/" + guild.id() + "/members"), JsonArray.class);
-                        guildMembers.put(guild.id(), GuildMember.getGuildMembersFromArray(membersArray));
-                    }
-                    for (Set<GuildMember> memberSet : guildMembers.values()) {
-                        for (GuildMember member : memberSet) {
-                            getKnownPlayers().add(member.name());
-                        }
-                    }
-                } catch (Exception e) {
-                    getLogger().error("Failed to fetch guild list", e);
-                }
+                refreshGuilds();
             }
         }, 1000 * 30, 1000 * 30);
 
         reconnect();
+    }
+
+    void scheduleGuildRefresh(AbstractWebSocketChatClient stream) {
+        timer.schedule(new TimerTask() {
+            @Override
+            public void run() {
+                if (isCurrentStream(stream)) refreshGuilds();
+            }
+        }, 0);
+    }
+
+    private void refreshGuilds() {
+        try {
+            String token = credential(getConfig().getEffectiveApiHost());
+            if (token == null || token.isEmpty()) return;
+            Gson gson = new Gson();
+            JsonArray arr = gson.fromJson(makeRequest("guilds/list"), JsonArray.class);
+            Set<Guild> localGuilds = Guild.getGuildsFromArray(arr);
+            getGuilds().clear();
+            getGuilds().addAll(localGuilds);
+            for (Guild guild : localGuilds) {
+                JsonArray membersArray = gson.fromJson(makeRequest("guilds/" + guild.id() + "/members"), JsonArray.class);
+                guildMembers.put(guild.id(), GuildMember.getGuildMembersFromArray(membersArray));
+            }
+            for (Set<GuildMember> memberSet : guildMembers.values()) {
+                for (GuildMember member : memberSet) {
+                    getKnownPlayers().add(member.name());
+                }
+            }
+        } catch (Exception e) {
+            getLogger().error("Failed to fetch guild list", e);
+        }
     }
 
     protected @NotNull String makeRequest(String path) throws IOException {

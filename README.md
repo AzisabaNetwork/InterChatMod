@@ -21,7 +21,6 @@ Deletion of your message data can be requested by contacting us at our [Discord 
 
 This mod currently has the following limitations:
 - English support is experimental. Client-side is fully translated, but server-side is not. For example, command responses will be in Japanese.
-- Creation of guilds is not supported yet. You can only create guilds through the Minecraft server. If you are using the default API host, you can create guilds by connecting to the `mc.azisaba.net` and typing `/guild create <name>`.
 
 ## Fabric
 
@@ -70,6 +69,7 @@ This mod currently has the following limitations:
 - Use `/interchataccount` for account linking, unlinking, and settings. On Fabric, Mod Menu also opens the account screen.
 - Use `/reconnectinterchat` to reconnect with the linked account.
 - `/cgs <guild> [message]` to select a guild or chat in a guild.
+- `/cguild create <name>` to create and select a guild on a compatible InterChat server.
 - `/cg <message>` to chat in the guild previously selected with `/cgs`.
 - `Chat without command` config to make default chat guild chat. Prefix with '!' to temporarily disable.
 

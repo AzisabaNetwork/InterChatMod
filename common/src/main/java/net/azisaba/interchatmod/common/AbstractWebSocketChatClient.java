@@ -20,7 +20,7 @@ public abstract class AbstractWebSocketChatClient extends WebSocketClient {
     protected final LegacyComponentSerializer legacyComponentSerializer =
             LegacyComponentSerializer.builder().extractUrls().character('§').build();
     protected final Gson gson = new Gson();
-    private long selectedGuild = -1;
+    private volatile long selectedGuild = -1;
     private String accessToken;
     private volatile boolean authenticated;
 
@@ -80,11 +80,17 @@ public abstract class AbstractWebSocketChatClient extends WebSocketClient {
             sendMessage(Component.translatable("generic.error_from_server", Component.text(obj.get("message").getAsString())).color(NamedTextColor.RED));
         }
         if (type.equals("guild")) {
-            selectedGuild = obj.get("guildId").getAsLong();
-            if (!authenticated && mod.isCurrentStream(this)) {
+            if (!mod.isCurrentStream(this)) return;
+            long guildId = obj.get("guildId").getAsLong();
+            long previousGuild = selectedGuild;
+            selectedGuild = guildId;
+            if (!authenticated) {
                 authenticated = true;
                 trySwitch();
                 sendMessage(Component.translatable("generic.connected"));
+            } else if (guildId != previousGuild && guildId != -1
+                    && mod.getGuilds().stream().noneMatch(guild -> guild.id() == guildId)) {
+                mod.scheduleGuildRefresh(this);
             }
         }
     }
@@ -122,6 +128,12 @@ public abstract class AbstractWebSocketChatClient extends WebSocketClient {
     public void selectGuild(long id) {
         JsonObject obj = createPacket("select");
         obj.addProperty("guildId", id);
+        send(gson.toJson(obj));
+    }
+
+    public void createGuild(@NotNull String name) {
+        JsonObject obj = createPacket("create");
+        obj.addProperty("name", name);
         send(gson.toJson(obj));
     }
 

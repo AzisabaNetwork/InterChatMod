@@ -17,6 +17,7 @@ import net.kyori.adventure.text.JoinConfiguration;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
+import org.java_websocket.exceptions.WebsocketNotConnectedException;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.File;
@@ -36,6 +37,19 @@ public class ClientGuildCommand implements InterChatCommand {
     @Override
     public @NotNull ActorLiteralArgumentBuilder builder(@NotNull InterChatMod mod) {
         return literal(mod, "cguild")
+                .then(literal(mod, "create")
+                        .then(argument(mod, "name", StringArgumentType.word())
+                                .executes(ctx -> {
+                                    try {
+                                        mod.getWebSocketChatClient().createGuild(StringArgumentType.getString(ctx, "name"));
+                                        return 1;
+                                    } catch (WebsocketNotConnectedException e) {
+                                        ctx.getSource().sendError(Component.translatable("generic.not_connected"));
+                                        return 0;
+                                    }
+                                })
+                        )
+                )
                 .then(literal(mod, "invite")
                         .then(argument(mod, "player", StringArgumentType.word())
                                 .executes(ctx -> {
