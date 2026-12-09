@@ -69,6 +69,7 @@ InterChat command responses and notifications follow Minecraft's language settin
 - Use `/reconnectinterchat` to reconnect with the linked account.
 - `/cgs <guild> [message]` to select a guild or chat in a guild.
 - `/cguild create <name>` to create and select a guild on a compatible InterChat server.
+- `/cguild delete` to delete the currently selected guild if you are one of its owners.
 - `/cg <message>` to chat in the guild previously selected with `/cgs`.
 - `Chat without command` config to make default chat guild chat. Prefix with '!' to temporarily disable.
 

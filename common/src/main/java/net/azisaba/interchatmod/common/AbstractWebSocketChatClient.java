@@ -98,6 +98,14 @@ public abstract class AbstractWebSocketChatClient extends WebSocketClient {
                 mod.scheduleGuildRefresh(this);
             }
         }
+        if (type.equals("guild_deleted") && mod.isCurrentStream(this)) {
+            long guildId = obj.get("guildId").getAsLong();
+            boolean wasSelected = selectedGuild == guildId;
+            if (wasSelected) selectedGuild = -1;
+            boolean removedGuild = mod.getGuilds().removeIf(guild -> guild.id() == guildId);
+            boolean removedMembers = mod.getGuildMembers().remove(guildId) != null;
+            if (wasSelected || removedGuild || removedMembers) mod.scheduleGuildRefresh(this);
+        }
     }
 
     @Override
@@ -139,6 +147,12 @@ public abstract class AbstractWebSocketChatClient extends WebSocketClient {
     public void createGuild(@NotNull String name) {
         JsonObject obj = createPacket("create");
         obj.addProperty("name", name);
+        send(gson.toJson(obj));
+    }
+
+    public void deleteGuild(long guildId) {
+        JsonObject obj = createPacket("delete");
+        obj.addProperty("guildId", guildId);
         send(gson.toJson(obj));
     }
 

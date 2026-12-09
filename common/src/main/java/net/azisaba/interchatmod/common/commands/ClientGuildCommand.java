@@ -3,6 +3,7 @@ package net.azisaba.interchatmod.common.commands;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import net.azisaba.interchatmod.common.AbstractWebSocketChatClient;
 import net.azisaba.interchatmod.common.InterChatMod;
 import net.azisaba.interchatmod.common.command.ActorLiteralArgumentBuilder;
 import net.azisaba.interchatmod.common.command.InterChatCommand;
@@ -50,6 +51,7 @@ public class ClientGuildCommand implements InterChatCommand {
                                 })
                         )
                 )
+                .then(literal(mod, "delete").executes(ctx -> executeDelete(mod, ctx.getSource())))
                 .then(literal(mod, "invite")
                         .then(argument(mod, "player", StringArgumentType.word())
                                 .executes(ctx -> {
@@ -181,6 +183,22 @@ public class ClientGuildCommand implements InterChatCommand {
                         )
                 )
                 ;
+    }
+
+    private static int executeDelete(InterChatMod mod, Actor source) {
+        try {
+            AbstractWebSocketChatClient client = mod.getWebSocketChatClient();
+            long guildId = client.getSelectedGuild();
+            if (guildId == -1) {
+                source.sendError(Component.translatable("interchat.server.guild.not_selected"));
+                return 0;
+            }
+            client.deleteGuild(guildId);
+            return 1;
+        } catch (WebsocketNotConnectedException e) {
+            source.sendError(Component.translatable("generic.not_connected"));
+            return 0;
+        }
     }
 
     private static int executeInfo(InterChatMod mod, Actor source) {
