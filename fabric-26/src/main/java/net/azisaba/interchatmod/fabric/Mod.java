@@ -1,7 +1,7 @@
 package net.azisaba.interchatmod.fabric;
 
 import net.azisaba.interchatmod.common.AbstractWebSocketChatClient;
-import net.azisaba.interchatmod.common.InterChatMod;
+import net.azisaba.interchatmod.common.AuthenticatedInterChatMod;
 import net.azisaba.interchatmod.common.command.CommandManager;
 import net.azisaba.interchatmod.common.config.ModConfigAccessor;
 import net.azisaba.interchatmod.common.entity.Actor;
@@ -13,6 +13,7 @@ import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.DisconnectedScreen;
+import net.minecraft.client.gui.screens.GenericMessageScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.server.IntegratedServer;
@@ -21,30 +22,14 @@ import org.java_websocket.exceptions.WebsocketNotConnectedException;
 import org.jetbrains.annotations.NotNull;
 
 import java.net.URI;
-import java.io.IOException;
-import java.nio.file.Path;
 import java.util.TimerTask;
 import java.util.UUID;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.atomic.AtomicBoolean;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 
-public class Mod extends InterChatMod implements ClientModInitializer {
+public class Mod extends AuthenticatedInterChatMod implements ClientModInitializer {
     public static final ModConfig CONFIG = new ModConfig();
     public static Mod instance;
     private static final ModConfigAccessor CONFIG_ACCESSOR = new ModConfigAccessorImpl(CONFIG);
-    private final ExecutorService authWorker = Executors.newSingleThreadExecutor(task -> {
-        Thread thread = new Thread(task, "InterChat authentication");
-        thread.setDaemon(true);
-        return thread;
-    });
-    private final AtomicBoolean reconnectQueued = new AtomicBoolean();
-    private final AtomicBoolean linking = new AtomicBoolean();
-    private InterChatSession session;
-    private String sessionHost;
-    private UUID sessionPlayer;
-
     @Override
     public void onInitializeClient() {
         instance = this;
@@ -56,7 +41,8 @@ public class Mod extends InterChatMod implements ClientModInitializer {
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
                 dispatcher.register(LiteralArgumentBuilder.<FabricClientCommandSource>literal("interchataccount").executes(context -> {
                     Minecraft minecraft = Minecraft.getInstance();
-                    minecraft.execute(() -> ClientScreens.open(minecraft, new AccountScreen(ClientScreens.current(minecraft))));
+                    // ChatScreen closes after dispatching the command.
+                    minecraft.schedule(() -> ClientScreens.open(minecraft, new AccountScreen(ClientScreens.current(minecraft))));
                     return 1;
                 })));
 
@@ -141,45 +127,10 @@ public class Mod extends InterChatMod implements ClientModInitializer {
     }
 
     @Override
-    public boolean usesAccessTokens() {
-        return true;
+    protected UUID accountId() {
+        return Minecraft.getInstance().getUser().getProfileId();
     }
 
-    private synchronized InterChatSession session(String host) throws IOException {
-        UUID player = Minecraft.getInstance().getUser().getProfileId();
-        if (session == null || !host.equals(sessionHost) || !player.equals(sessionPlayer)) {
-            session = new InterChatSession(host, player, Path.of("config", "interchat-sessions"));
-            sessionHost = host;
-            sessionPlayer = player;
-        }
-        return session;
-    }
-
-    @Override
-    protected String credential(String host) throws IOException {
-        try {
-            return session(host).accessToken();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IOException("InterChat authentication interrupted");
-        }
-    }
-
-    @Override
-    public void accessRejected(String token) {
-        synchronized (this) {
-            if (session != null) session.invalidateAccess(token);
-        }
-    }
-
-    @Override
-    public void reconnect() {
-        if (!reconnectQueued.compareAndSet(false, true)) return;
-        authWorker.execute(() -> {
-            reconnectQueued.set(false);
-            super.reconnect();
-        });
-    }
 
     void confirmLink(Screen parent) {
         Minecraft minecraft = Minecraft.getInstance();
@@ -190,26 +141,15 @@ public class Mod extends InterChatMod implements ClientModInitializer {
             return;
         }
         ClientScreens.open(minecraft, new ConfirmScreen(accepted -> {
-            ClientScreens.open(minecraft, parent);
-            if (!accepted || !linking.compareAndSet(false, true)) return;
-            authWorker.execute(() -> {
-                try {
-                    InterChatSession target = session(host);
-                    InterChatSession.Request request = target.begin();
-                    target.exchange(request, VerificationLogin.run(minecraft, verify, request));
-                    reconnect();
-                    showResult(parent, "interchat.auth.linked");
-                } catch (VerificationLogin.LoginFailure e) {
-                    getLogger().warn("InterChat verification login ended at {}", e.getMessage());
-                    showResult(parent, e.translationKey);
-                } catch (Exception e) {
-                    // TODO: debug
-                    e.printStackTrace();
-                    showResult(parent, "interchat.auth.failed");
-                } finally {
-                    linking.set(false);
+            if (accepted) {
+                Screen linking = new GenericMessageScreen(Component.translatable("interchat.auth.linking"));
+                if (link(host, request -> VerificationLogin.run(minecraft, verify, request),
+                        key -> showResult(linking, parent, key))) {
+                    ClientScreens.open(minecraft, linking);
+                    return;
                 }
-            });
+            }
+            ClientScreens.open(minecraft, parent);
         }, Component.translatable("interchat.auth.link"),
                 Component.translatable("interchat.auth.consent", host, verify)));
     }
@@ -219,23 +159,18 @@ public class Mod extends InterChatMod implements ClientModInitializer {
         String host = CONFIG.getEffectiveApiHost();
         ClientScreens.open(minecraft, new ConfirmScreen(accepted -> {
             ClientScreens.open(minecraft, parent);
-            if (!accepted) return;
-            authWorker.execute(() -> {
-                try {
-                    session(host).revoke();
-                    closeStream();
-                    showResult(parent, "interchat.auth.unlinked");
-                } catch (Exception e) {
-                    showResult(parent, "interchat.auth.failed");
-                }
-            });
+            if (accepted) unlink(host, key -> showResult(parent, key));
         }, Component.translatable("interchat.auth.unlink"), Component.translatable("interchat.auth.revoke")));
     }
 
     private void showResult(Screen parent, String key) {
+        showResult(parent, parent, key);
+    }
+
+    private void showResult(Screen current, Screen parent, String key) {
         execute(() -> {
             Minecraft minecraft = Minecraft.getInstance();
-            if (ClientScreens.current(minecraft) == parent) {
+            if (ClientScreens.current(minecraft) == current) {
                 ClientScreens.open(minecraft, new DisconnectedScreen(parent,
                         Component.translatable("interchat.auth.title"), Component.translatable(key)));
             } else if (minecraft.player != null) {

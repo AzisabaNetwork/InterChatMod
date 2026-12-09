@@ -20,7 +20,6 @@ public abstract class AbstractWebSocketChatClient extends WebSocketClient {
     protected final LegacyComponentSerializer legacyComponentSerializer =
             LegacyComponentSerializer.builder().extractUrls().character('§').build();
     protected final Gson gson = new Gson();
-    private long openAt;
     private long selectedGuild = -1;
     private String accessToken;
     private volatile boolean authenticated;
@@ -30,7 +29,7 @@ public abstract class AbstractWebSocketChatClient extends WebSocketClient {
     }
 
     public boolean isReady() {
-        return isOpen() && (!mod.usesAccessTokens() || authenticated);
+        return isOpen() && authenticated;
     }
 
     public AbstractWebSocketChatClient(@NotNull InterChatMod mod, @NotNull URI uri) {
@@ -58,16 +57,9 @@ public abstract class AbstractWebSocketChatClient extends WebSocketClient {
 
     @Override
     public void onOpen(ServerHandshake handshakedata) {
-        openAt = System.currentTimeMillis();
-        if (mod.usesAccessTokens()) {
-            JsonObject packet = createPacket("auth");
-            packet.addProperty("access_token", accessToken);
-            send(gson.toJson(packet));
-            return;
-        }
-        auth(mod.getConfig().getApiKey());
-        trySwitch();
-        sendMessage(Component.translatable("generic.connected"));
+        JsonObject packet = createPacket("auth");
+        packet.addProperty("access_token", accessToken);
+        send(gson.toJson(packet));
     }
 
     @Override
@@ -89,7 +81,7 @@ public abstract class AbstractWebSocketChatClient extends WebSocketClient {
         }
         if (type.equals("guild")) {
             selectedGuild = obj.get("guildId").getAsLong();
-            if (mod.usesAccessTokens() && !authenticated && mod.isCurrentStream(this)) {
+            if (!authenticated && mod.isCurrentStream(this)) {
                 authenticated = true;
                 trySwitch();
                 sendMessage(Component.translatable("generic.connected"));
@@ -99,28 +91,16 @@ public abstract class AbstractWebSocketChatClient extends WebSocketClient {
 
     @Override
     public void onClose(int code, String reason, boolean remote) {
-        if (mod.usesAccessTokens()) {
-            if (!mod.isCurrentStream(this)) return;
-            if (code == 1008 || "Failed to authenticate you.".equals(reason)) {
-                mod.accessRejected(accessToken);
-            }
-            scheduleReconnect();
-            return;
+        if (!mod.isCurrentStream(this)) return;
+        if (code == 1008 || "Failed to authenticate you.".equals(reason)) {
+            mod.accessRejected(accessToken);
         }
-        if (System.currentTimeMillis() - openAt < 1000) {
-            sendMessage(Component.translatable("generic.disconnected_check_api_key"));
-            return;
-        }
-        if (remote) {
-            sendMessage(Component.translatable("generic.disconnected"));
-            scheduleReconnect();
-        }
+        scheduleReconnect();
     }
 
     @Override
     public void onError(Exception ex) {
         mod.getLogger().error("WebSocket error", ex);
-        sendMessage(Component.translatable("generic.error_in_connection", Component.text(ex.getMessage())).color(NamedTextColor.RED));
     }
 
     public long getSelectedGuild() {
@@ -131,12 +111,6 @@ public abstract class AbstractWebSocketChatClient extends WebSocketClient {
         JsonObject obj = new JsonObject();
         obj.addProperty("type", type);
         return obj;
-    }
-
-    public void auth(String key) {
-        JsonObject obj = createPacket("auth");
-        obj.addProperty("key", key);
-        send(gson.toJson(obj));
     }
 
     public void switchServer(String server) {

@@ -108,3 +108,8 @@ modrinth {
         optional.project("modmenu")
     }
 }
+
+sourceSets.main {
+    java.srcDir("../fabric-1/src/main/java")
+    java.srcDir("../fabric-1/modern-ui/src/main/java")
+}

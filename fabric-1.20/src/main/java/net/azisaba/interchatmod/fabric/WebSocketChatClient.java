@@ -33,25 +33,11 @@ public class WebSocketChatClient extends AbstractWebSocketChatClient {
         Mod.instance.getTimer().schedule(new TimerTask() {
             @Override
             public void run() {
-                Mod.instance.reconnect();
-            }
-        }, 1000 * 5);
-        Mod.instance.getTimer().schedule(new TimerTask() {
-            @Override
-            public void run() {
-                if (!Mod.instance.getWebSocketChatClient().isOpen()) {
+                if (Mod.instance.isCurrentStream(WebSocketChatClient.this)) {
                     Mod.instance.reconnect();
                 }
             }
-        }, 1000 * 15);
-        Mod.instance.getTimer().schedule(new TimerTask() {
-            @Override
-            public void run() {
-                if (!Mod.instance.getWebSocketChatClient().isOpen()) {
-                    Mod.instance.reconnect();
-                }
-            }
-        }, 1000 * 30);
+        }, 5000);
     }
 
     @Override

@@ -2,7 +2,7 @@ package net.azisaba.interchatmod.fabric;
 
 import com.terraformersmc.modmenu.api.ModMenuApi;
 import net.azisaba.interchatmod.common.AbstractWebSocketChatClient;
-import net.azisaba.interchatmod.common.InterChatMod;
+import net.minecraft.client.gui.screen.Screen;
 import net.azisaba.interchatmod.common.command.CommandManager;
 import net.azisaba.interchatmod.common.config.ModConfigAccessor;
 import net.azisaba.interchatmod.common.entity.Actor;
@@ -22,7 +22,7 @@ import java.net.URI;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
-public class Mod extends InterChatMod implements ModInitializer, ModMenuApi {
+public class Mod extends LegacyInterChatMod implements ModInitializer, ModMenuApi {
     public static Mod instance;
     public static final Timer TIMER = new Timer(true);
     public static final Set<Guild> GUILDS = Collections.synchronizedSet(new HashSet<>());
@@ -34,6 +34,7 @@ public class Mod extends InterChatMod implements ModInitializer, ModMenuApi {
         instance = this;
         ModConfig.load();
         initialize();
+        ClientCommandManager.DISPATCHER.register(accountCommand().getUnsafeLiteralBuilder());
         CommandManager.forEachCommand(command ->
                 ClientCommandManager.DISPATCHER.register(command.builder(this).getUnsafeLiteralBuilder()));
     }
@@ -45,15 +46,15 @@ public class Mod extends InterChatMod implements ModInitializer, ModMenuApi {
     }
 
     public void trySwitch() {
-        if (ModConfig.apiKey.isEmpty()) return;
-        if (client == null) return;
+        AbstractWebSocketChatClient stream = client;
+        if (stream == null || !stream.isReady()) return;
         ServerInfo serverData = MinecraftClient.getInstance().getCurrentServerEntry();
         if (serverData != null) {
-            client.switchServer(serverData.address);
+            stream.switchServer(serverData.address);
         }
         IntegratedServer singleServer = MinecraftClient.getInstance().getServer();
         if (singleServer != null) {
-            client.switchServer(singleServer.getSaveProperties().getLevelName());
+            stream.switchServer(singleServer.getSaveProperties().getLevelName());
         }
     }
 
@@ -78,7 +79,18 @@ public class Mod extends InterChatMod implements ModInitializer, ModMenuApi {
     }
 
     @Override
-    public boolean supportsSecureConnection() {
-        return false;
+    protected String verifyAddress() {
+        return ModConfig.verifyAddress;
+    }
+
+    @Override
+    protected javax.net.ssl.SSLSocketFactory tlsSocketFactory(String host) throws java.io.IOException {
+        return API_HOST.equalsIgnoreCase(host) || (API_HOST + ":443").equalsIgnoreCase(host)
+                ? InterChatTls.socketFactory() : null;
+    }
+
+    @Override
+    Screen settings(Screen parent) {
+        return new ModConfigScreen(parent);
     }
 }

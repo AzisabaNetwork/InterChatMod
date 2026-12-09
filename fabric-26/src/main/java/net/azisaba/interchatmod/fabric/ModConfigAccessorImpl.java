@@ -15,14 +15,4 @@ public class ModConfigAccessorImpl implements ModConfigAccessor {
     public @NotNull String getEffectiveApiHost() {
         return config.getEffectiveApiHost();
     }
-
-    @Override
-    public @NotNull String getApiKey() {
-        return "";
-    }
-
-    @Override
-    public void setApiKey(@NotNull String apiKey) {
-
-    }
 }

@@ -4,7 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import me.shedaniel.clothconfig2.api.ConfigBuilder;
 import me.shedaniel.clothconfig2.api.ConfigEntryBuilder;
-import net.azisaba.interchatmod.common.util.Constants;
+import net.azisaba.interchatmod.common.AuthenticatedInterChatMod;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.text.Text;
 import org.jetbrains.annotations.NotNull;
@@ -20,7 +20,7 @@ public final class ModConfig {
     private static final Path configFile = configDir.resolve("interchat.json");
     private static final Gson GSON = new Gson();
     public String apiHost = "";
-    public String apiKey = "";
+    public String verifyAddress = "";
     public boolean hideEverything = false;
     public boolean chatWithoutCommand = false;
 
@@ -35,7 +35,7 @@ public final class ModConfig {
                 if (obj.has("apiHost")) {
                     apiHost = obj.get("apiHost").getAsString();
                 }
-                apiKey = obj.get("apiKey").getAsString();
+                if (obj.has("verifyAddress")) verifyAddress = obj.get("verifyAddress").getAsString();
                 hideEverything = obj.get("hideEverything").getAsBoolean();
                 chatWithoutCommand = obj.get("chatWithoutCommand").getAsBoolean();
             }
@@ -45,13 +45,13 @@ public final class ModConfig {
     }
 
     public @NotNull String getEffectiveApiHost() {
-        return apiHost.isEmpty() ? Constants.DEFAULT_API_HOST : apiHost;
+        return apiHost.isEmpty() ? AuthenticatedInterChatMod.API_HOST : apiHost;
     }
 
     public void save() {
         JsonObject obj = new JsonObject();
         obj.addProperty("apiHost", apiHost);
-        obj.addProperty("apiKey", apiKey);
+        obj.addProperty("verifyAddress", verifyAddress);
         obj.addProperty("hideEverything", hideEverything);
         obj.addProperty("chatWithoutCommand", chatWithoutCommand);
         try {
@@ -76,10 +76,10 @@ public final class ModConfig {
                         .setDefaultValue("")
                         .setSaveConsumer(apiHost -> this.apiHost = apiHost)
                         .build())
-                .addEntry(entryBuilder.startStrField(Text.translatable("text.config.interchat-config.option.apiKey"), apiKey)
-                        .setTooltip(Text.translatable("text.config.interchat-config.option.apiKey.tooltip"))
+                .addEntry(entryBuilder.startStrField(Text.translatable("text.config.interchat-config.option.verifyAddress"), verifyAddress)
+                        .setTooltip(Text.translatable("text.config.interchat-config.option.verifyAddress.tooltip"))
                         .setDefaultValue("")
-                        .setSaveConsumer(apiKey -> this.apiKey = apiKey)
+                        .setSaveConsumer(verifyAddress -> this.verifyAddress = verifyAddress)
                         .build())
                 .addEntry(entryBuilder.startBooleanToggle(Text.translatable("text.config.interchat-config.option.hideEverything"), hideEverything)
                         .setTooltip(Text.translatable("text.config.interchat-config.option.hideEverything.tooltip"))

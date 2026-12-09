@@ -6,6 +6,6 @@ import com.terraformersmc.modmenu.api.ModMenuApi;
 public class ModMenuIntegration implements ModMenuApi {
     @Override
     public ConfigScreenFactory<?> getModConfigScreenFactory() {
-        return Mod.CONFIG::createConfigScreen;
+        return parent -> new LegacyAccountScreen(Mod.instance, parent);
     }
 }

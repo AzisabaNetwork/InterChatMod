@@ -1,6 +1,8 @@
 package net.azisaba.interchatmod.fabric;
 
 import io.netty.buffer.Unpooled;
+import net.azisaba.interchatmod.common.InterChatSession;
+import net.azisaba.interchatmod.common.AuthenticatedInterChatMod.VerificationFailure;
 import net.fabricmc.fabric.api.client.networking.v1.ClientLoginNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientHandshakePacketListenerImpl;
@@ -34,15 +36,6 @@ public final class VerificationLogin {
 
     private VerificationLogin() {}
 
-    static final class LoginFailure extends IOException {
-        final String translationKey;
-
-        LoginFailure(String reason) {
-            super(reason);
-            translationKey = "interchat.auth.login." + reason;
-        }
-    }
-
     static void registerReceiver() {
         ClientLoginNetworking.registerGlobalReceiver(CHANNEL, (client, listener, payload, callbacks) -> {
             FriendlyByteBuf response = listener instanceof Listener verification ? verification.answer(payload) : null;
@@ -71,10 +64,10 @@ public final class VerificationLogin {
             try {
                 return result.get(Math.min(remaining, 30_000), TimeUnit.MILLISECONDS);
             } catch (java.util.concurrent.ExecutionException e) {
-                if (e.getCause() instanceof LoginFailure failure) throw failure;
+                if (e.getCause() instanceof VerificationFailure failure) throw failure;
                 throw e;
             } catch (TimeoutException e) {
-                throw new LoginFailure("timeout");
+                throw new VerificationFailure("timeout");
             }
         } finally {
             connect.channel().close();
@@ -177,7 +170,7 @@ public final class VerificationLogin {
         }
 
         private void fail(String reason) {
-            result.completeExceptionally(new LoginFailure(reason));
+            result.completeExceptionally(new VerificationFailure(reason));
         }
     }
 }

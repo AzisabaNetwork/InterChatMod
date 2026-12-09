@@ -17,6 +17,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 public class ModConfigScreen extends GameOptionsScreen {
+    private final String initialApiHost = ModConfig.getEffectiveApiHost();
     private final @Nullable Screen previous;
     private ButtonListWidget list;
 
@@ -30,10 +31,16 @@ public class ModConfigScreen extends GameOptionsScreen {
         list = new ButtonListWidget(this.client, this.width, this.height, 32, this.height - 32, 25);
         list.addAll(new Option[]{
                 new StringOption(
-                        "text.config.interchat-config.option.apiKey",
-                        "text.config.interchat-config.option.apiKey.tooltip",
-                        () -> ModConfig.apiKey,
-                        s -> ModConfig.apiKey = s
+                        "text.config.interchat-config.option.apiHost",
+                        "text.config.interchat-config.option.apiHost.tooltip",
+                        () -> ModConfig.apiHost,
+                        s -> ModConfig.apiHost = s.trim()
+                ),
+                new StringOption(
+                        "text.config.interchat-config.option.verifyAddress",
+                        "text.config.interchat-config.option.verifyAddress.tooltip",
+                        () -> ModConfig.verifyAddress,
+                        s -> ModConfig.verifyAddress = s
                 ),
                 new BooleanOption(
                         "text.config.interchat-config.option.hideEverything",
@@ -69,5 +76,8 @@ public class ModConfigScreen extends GameOptionsScreen {
     @Override
     public void removed() {
         ModConfig.save();
+        if (!initialApiHost.equals(ModConfig.getEffectiveApiHost())) {
+            Mod.instance.reconnect();
+        }
     }
 }

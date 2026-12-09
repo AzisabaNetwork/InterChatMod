@@ -1,7 +1,8 @@
 package net.azisaba.interchatmod.fabric;
 
 import net.azisaba.interchatmod.common.AbstractWebSocketChatClient;
-import net.azisaba.interchatmod.common.InterChatMod;
+import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.util.math.MatrixStack;
 import net.azisaba.interchatmod.common.command.CommandManager;
 import net.azisaba.interchatmod.common.config.ModConfigAccessor;
 import net.azisaba.interchatmod.common.entity.Actor;
@@ -16,7 +17,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.net.URI;
 
-public class Mod extends InterChatMod implements ModInitializer {
+public class Mod extends LegacyInterChatMod implements ModInitializer {
     public static final net.azisaba.interchatmod.fabric.ModConfig CONFIG = net.azisaba.interchatmod.fabric.ModConfig.createAndLoad();
     public static Mod instance;
     private static final ModConfigAccessor CONFIG_ACCESSOR = new ModConfigAccessorImpl(CONFIG);
@@ -24,6 +25,8 @@ public class Mod extends InterChatMod implements ModInitializer {
     @Override
     public void onInitialize() {
         instance = this;
+        ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
+                dispatcher.register(accountCommand().getUnsafeLiteralBuilder()));
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
                 CommandManager.forEachCommand(command ->
                         dispatcher.register(command.builder(this).getUnsafeLiteralBuilder())));
@@ -37,15 +40,15 @@ public class Mod extends InterChatMod implements ModInitializer {
     }
 
     public void trySwitch() {
-        if (CONFIG.apiKey().isEmpty()) return;
-        if (client == null) return;
+        AbstractWebSocketChatClient stream = client;
+        if (stream == null || !stream.isReady()) return;
         ServerInfo serverData = MinecraftClient.getInstance().getCurrentServerEntry();
         if (serverData != null) {
-            client.switchServer(serverData.address);
+            stream.switchServer(serverData.address);
         }
         IntegratedServer singleServer = MinecraftClient.getInstance().getServer();
         if (singleServer != null) {
-            client.switchServer(singleServer.getSaveProperties().getLevelName());
+            stream.switchServer(singleServer.getSaveProperties().getLevelName());
         }
     }
 
@@ -67,5 +70,26 @@ public class Mod extends InterChatMod implements ModInitializer {
     @Override
     public @NotNull AbstractWebSocketChatClient createWebSocketChatClient(@NotNull URI uri) {
         return new WebSocketChatClient(this, uri);
+    }
+
+    @Override
+    protected String verifyAddress() {
+        return CONFIG.verifyAddress();
+    }
+
+    @Override
+    Screen accountScreen(Screen parent) {
+        return new LegacyAccountScreen(this, parent) {
+            @Override
+            public void render(MatrixStack matrices, int mouseX, int mouseY, float delta) {
+                renderBackground(matrices);
+                super.render(matrices, mouseX, mouseY, delta);
+            }
+        };
+    }
+
+    @Override
+    Screen settings(Screen parent) {
+        return io.wispforest.owo.config.ui.ConfigScreen.create(CONFIG, parent);
     }
 }

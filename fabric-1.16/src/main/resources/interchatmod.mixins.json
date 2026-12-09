@@ -5,7 +5,8 @@
   "mixins": [
     "MixinClientPlayerEntity",
     "MixinMinecraftClient",
-    "MixinScreenshotUtils"
+    "MixinScreenshotUtils",
+    "LoginQueryRequestAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

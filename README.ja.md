@@ -8,17 +8,18 @@
 
 ## ⚠️ とても重要
 
-Fabric 26.1.2 / 26.2 は、Minecraft アカウントの連携後に InterChat API へ HTTPS と WSS で接続します。
-それ以前のクライアントは、保存した API キーを使ってアジ鯖と Cloudflare がホストする `api-ktor.azisaba.net` に接続します。
+Fabric 版は、Minecraft アカウントの連携後に InterChat API へ HTTPS と WSS で接続します。
 
-### Minecraft アカウント連携（Fabric 26.1.2 / 26.2）
+### Minecraft アカウント連携（Fabric）
 
-1. Mod Menu の InterChat 設定、またはゲーム内の `/interchataccount` を開きます。
+1. ゲーム内で `/interchataccount` を実行します。
 2. 「Minecraft アカウントを連携」を選び、接続先を確認して同意します。起動中の Minecraft アカウントで本人確認します。
 
 既定の接続先は API が `interchat-api.azisaba.net`、本人確認用 Velocity が `interchat-verify.azisaba.net` です。独自の API を利用する場合は、設定で API ホストと対応する本人確認サーバーの両方を指定します。
 
 次回起動時は `config/interchat-sessions/` に保存した更新トークンでセッションを再開します。同じ画面の「連携を解除」でサーバー上のセッションを失効させられます。
+
+Fabric 1.16.5 は既定の InterChat API に接続するとき、Java 8 の信頼済み CA に同梱の GTS Root R4 を加えた信頼ストアを使用します。
 
 ギルドに送信されたメッセージは、悪用を防ぐためログに記録されます。
 詳しくは、[プライバシーポリシー](https://www.azisaba.net/privacy-policy/) ([英語訳](https://gist.github.com/acrylic-style/262d36c861678f31f104da87393fee61))をお読みください。
@@ -60,23 +61,17 @@ Fabric 26.1.2 / 26.2 は、Minecraft アカウントの連携後に InterChat AP
 
 - [Mod Menu](https://modrinth.com/mod/modmenu)
 
-### 1.18.2 and below
+### 1.16.5、1.17.1、1.18.2
 
 #### 必須Mod
 
 - [fabric-api](https://modrinth.com/mod/fabric-api)
 - [Mod Menu](https://modrinth.com/mod/modmenu)
 
-### Forge 1.15.2
-
-#### 必須Mod
-
-ありません。`/interchatconfig`で設定画面が開けます。
-
 ### 使い方
 
-- まず最初にAPIキーを入手します。デフォルトでは、`mc.azisaba.net`に接続して`/apikey`を実行する必要があります。
-- Mod Menuが入っている場合、Modリストから設定画面が開けます。入っていない場合は`/reconnectinterchat <APIキー>`でAPIキーの設定、保存、接続が可能です。
+- Fabric 版は `/interchataccount` から連携・解除と設定を開けます。Mod Menu からも設定を開けます。
+- `/reconnectinterchat` で連携済みアカウントを使って再接続します。
 - `/cgs <ギルド> [メッセージ]`でギルドの選択、もしくはメッセージがある場合はメッセージを送信します。
 - `/cg <メッセージ>`で選択したギルドにメッセージを送信します。
 - `コマンドなしでチャット`設定がオンの場合は、デフォルトのチャットがギルドチャットになります。`!`を先頭に付けると一時的に無効化できます。
@@ -85,12 +80,8 @@ Fabric 26.1.2 / 26.2 は、Minecraft アカウントの連携後に InterChat AP
 
 `./gradlew build`
 
-For a Fabric jar, you know what to do.
-
-For a Forge jar, you need to use `-srg` jar when you put it in your mods folder.
-
 ## Links
 
 - [InterChat](https://github.com/AzisabaNetwork/InterChat) – Server-side plugin for Spigot, Paper and Velocity.
-- [api](https://github.com/AzisabaNetwork/api/tree/ktor/server/src/main/kotlin/net/azisaba/api/server/interchat) – WebSocket-based API which actually powers InterChatMod.
+- [InterChatServer](https://github.com/AzisabaNetwork/InterChatServer) – InterChatMod の HTTP・WebSocket API。
 - [GuildChatDiscord](https://github.com/AzisabaNetwork/GuildChatDiscord) – Discord Bot for InterChat.

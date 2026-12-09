@@ -20,6 +20,8 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import javax.net.ssl.HttpsURLConnection;
+import javax.net.ssl.SSLSocketFactory;
 import org.java_websocket.exceptions.WebsocketNotConnectedException;
 
 public abstract class InterChatMod {
@@ -40,32 +42,26 @@ public abstract class InterChatMod {
 
     public abstract @NotNull AbstractWebSocketChatClient createWebSocketChatClient(@NotNull URI uri);
 
-    public boolean supportsSecureConnection() {
-        return true;
-    }
+    protected abstract @Nullable String credential(String host) throws IOException;
 
-    public boolean usesAccessTokens() {
-        return false;
-    }
-
-    protected @Nullable String credential(String host) throws IOException {
-        return getConfig().getApiKey();
-    }
-
-    public void accessRejected(String token) {
-    }
+    public abstract void accessRejected(String token);
 
     public String apiPath(String route) {
-        return (usesAccessTokens() ? "/v1/" : "/interchat/") + route;
+        return "/v1/" + route;
+    }
+
+    protected @Nullable SSLSocketFactory tlsSocketFactory(String host) throws IOException {
+        return null;
     }
 
     private HttpURLConnection openRequest(String route) throws IOException {
         String host = getConfig().getEffectiveApiHost();
         String token = credential(host);
         if (token == null) throw new IOException("InterChat account is not linked");
-        String protocol = supportsSecureConnection() ? "https" : "http";
-        String url = protocol + "://" + host + apiPath(route);
-        HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
+        String url = "https://" + host + apiPath(route);
+        HttpsURLConnection connection = (HttpsURLConnection) new URL(url).openConnection();
+        SSLSocketFactory tls = tlsSocketFactory(host);
+        if (tls != null) connection.setSSLSocketFactory(tls);
         connection.setInstanceFollowRedirects(false);
         connection.setConnectTimeout(10_000);
         connection.setReadTimeout(15_000);
@@ -119,20 +115,15 @@ public abstract class InterChatMod {
         try {
             closeStream();
             String host = getConfig().getEffectiveApiHost();
-            String token = usesAccessTokens() ? credential(host) : null;
-            if (usesAccessTokens() && token == null) return;
+            String token = credential(host);
+            if (token == null) return;
             System.out.println("Attempting to connect to the server");
-            // it has to be insecure url, java 8 does not have a required ssl certificate,
-            // and we had to disable Automatic HTTPS Rewrites on Cloudflare settings :<
-            String protocol = supportsSecureConnection() ? "wss" : "ws";
-            URI uri = new URI(protocol + "://" + host + apiPath("stream") + "?server=dummy");
+            URI uri = new URI("wss://" + host + apiPath("stream") + "?server=dummy");
             client = createWebSocketChatClient(uri);
-            if (usesAccessTokens()) {
-                client.setAccessToken(token);
-                client.connect();
-            } else {
-                client.connectBlocking();
-            }
+            SSLSocketFactory tls = tlsSocketFactory(host);
+            if (tls != null) client.setSocketFactory(tls);
+            client.setAccessToken(token);
+            client.connect();
         } catch (Exception e) {
             getLogger().error("Failed to establish WebSocket session", e);
         }
@@ -197,7 +188,7 @@ public abstract class InterChatMod {
 
     public @NotNull AbstractWebSocketChatClient getWebSocketChatClient() {
         AbstractWebSocketChatClient stream = client;
-        if (usesAccessTokens() && (stream == null || !stream.isReady())) throw new WebsocketNotConnectedException();
-        return Objects.requireNonNull(stream);
+        if (stream == null || !stream.isReady()) throw new WebsocketNotConnectedException();
+        return stream;
     }
 }
