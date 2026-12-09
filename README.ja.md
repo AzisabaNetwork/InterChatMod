@@ -23,7 +23,12 @@ APIキーを設定に入れて保存すると、このModはInterChatサーバ�
 
 ## Fabric
 
-### 1.21.11以上
+### 26.4
+
+- 必須 — [Fabric API](https://modrinth.com/mod/fabric-api) と [YetAnotherConfigLib](https://modrinth.com/mod/yacl)
+- 任意 — 設定画面を開くための [Mod Menu](https://modrinth.com/mod/modmenu)
+
+### 1.21.11、26.1.2、26.2～26.3
 
 #### 必須Mod
 
