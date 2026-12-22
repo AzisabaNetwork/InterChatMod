@@ -35,7 +35,11 @@ allprojects {
 }
 
 subprojects {
-    if (name == "common") return@subprojects
+    tasks.withType<Jar> {
+        exclude("META-INF/*.SF", "META-INF/*.DSA", "META-INF/*.RSA")
+    }
+
+    if (name == "common" || name == "voice") return@subprojects
 
     apply {
         plugin("com.modrinth.minotaur")

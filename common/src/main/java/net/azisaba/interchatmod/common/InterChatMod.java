@@ -160,7 +160,10 @@ public abstract class InterChatMod {
     protected void closeStream() {
         AbstractWebSocketChatClient previous = client;
         client = null;
-        if (previous != null) previous.close();
+        if (previous != null) {
+            previous.voice().disconnected("disconnected");
+            previous.close();
+        }
     }
 
     public boolean isCurrentStream(AbstractWebSocketChatClient stream) {

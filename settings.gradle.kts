@@ -18,6 +18,7 @@ plugins {
 }
 
 include("common")
+include("voice")
 include("fabric-26.1.2")
 include("fabric-26.2")
 include("fabric-26.3")

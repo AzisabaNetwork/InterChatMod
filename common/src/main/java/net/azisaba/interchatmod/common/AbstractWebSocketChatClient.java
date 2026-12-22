@@ -24,6 +24,11 @@ public abstract class AbstractWebSocketChatClient extends WebSocketClient {
     private volatile long selectedGuild = -1;
     private String accessToken;
     private volatile boolean authenticated;
+    private final VoiceManager voice;
+
+    public VoiceManager voice() {
+        return voice;
+    }
 
     void setAccessToken(String token) {
         accessToken = token;
@@ -36,6 +41,10 @@ public abstract class AbstractWebSocketChatClient extends WebSocketClient {
     public AbstractWebSocketChatClient(@NotNull InterChatMod mod, @NotNull URI uri) {
         super(uri);
         this.mod = mod;
+        this.voice = new VoiceManager(packet -> {
+            if (!isReady() || !mod.isCurrentStream(this)) throw new IllegalStateException("Stream not ready");
+            send(gson.toJson(packet));
+        });
     }
 
     protected final void sendMessage(String message) {
@@ -68,6 +77,10 @@ public abstract class AbstractWebSocketChatClient extends WebSocketClient {
         JsonObject obj = gson.fromJson(message, JsonObject.class);
         if (!obj.has("type")) return;
         String type = obj.get("type").getAsString();
+        if (type.startsWith("voice_")) {
+            if (mod.isCurrentStream(this)) voice.receive(type, obj);
+            return;
+        }
         if (type.equals("message") && !isInAzisaba()) {
             sendMessage(obj.get("message").getAsString());
         }
@@ -110,6 +123,8 @@ public abstract class AbstractWebSocketChatClient extends WebSocketClient {
 
     @Override
     public void onClose(int code, String reason, boolean remote) {
+        authenticated = false;
+        voice.disconnected("disconnected");
         if (!mod.isCurrentStream(this)) return;
         if (code == 1008 || "Failed to authenticate you.".equals(reason)) {
             mod.accessRejected(accessToken);
