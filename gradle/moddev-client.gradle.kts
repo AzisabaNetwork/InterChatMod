@@ -1,5 +1,8 @@
 val common = evaluationDependsOn(":common")
+val voice = evaluationDependsOn(":voice")
 val adventureVersion = property("adventureVersion")
+val webrtcVersion = property("webrtcVersion")
+val bcVersion = property("bcVersion")
 
 dependencies {
     add("implementation", common)
@@ -12,7 +15,12 @@ dependencies {
         "net.kyori:option:1.1.0",
         "net.kyori:examination-api:1.3.0",
         "net.kyori:examination-string:1.3.0",
-        "org.java-websocket:Java-WebSocket:1.5.4"
+        "org.java-websocket:Java-WebSocket:1.5.4",
+        "org.bouncycastle:bcmls-jdk18on:$bcVersion",
+        "org.bouncycastle:bcpkix-jdk18on:$bcVersion",
+        "org.bouncycastle:bcutil-jdk18on:$bcVersion",
+        "org.bouncycastle:bcprov-jdk18on:$bcVersion",
+        "dev.onvoid.webrtc:webrtc-java:$webrtcVersion",
     ).forEach { add("jarJar", it) }
 }
 
@@ -20,6 +28,7 @@ tasks.named<Jar>("jar") {
     archiveBaseName.set("InterChatMod-${project.name}")
     from(rootProject.file("LICENSE"))
     from(common.extensions.getByType<SourceSetContainer>()["main"].output)
+    from(voice.extensions.getByType<SourceSetContainer>()["main"].output)
 }
 
 tasks.named<ProcessResources>("processResources") {

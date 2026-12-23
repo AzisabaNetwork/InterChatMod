@@ -21,6 +21,14 @@ public final class TestStream {
     }
 
     public void state(String epoch, UUID self, UUID... ids) {
+        stateWithPublisher(epoch, self, null, ids);
+    }
+
+    public void receive(String type, JsonObject packet) {
+        voice.receive("voice_" + type, packet);
+    }
+
+    public void stateWithPublisher(String epoch, UUID self, UUID publisher, UUID... ids) {
         JsonObject state = new JsonObject();
         state.addProperty("guildId", 7);
         state.addProperty("self", self.toString());
@@ -31,7 +39,7 @@ public final class TestStream {
             participant.addProperty("uuid", id.toString());
             participant.addProperty("muted", false);
             participant.addProperty("ready", false);
-            participant.addProperty("published", false);
+            participant.addProperty("published", id.equals(publisher));
             roster.add(participant);
         }
         state.add("participants", roster);

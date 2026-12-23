@@ -7,7 +7,6 @@ import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
 
 import java.net.URI;
-import java.util.TimerTask;
 
 public class WebSocketChatClient extends AbstractWebSocketChatClient {
     private final MinecraftInterChatMod clientMod;
@@ -25,18 +24,6 @@ public class WebSocketChatClient extends AbstractWebSocketChatClient {
     @Override
     protected void trySwitch() {
         clientMod.trySwitch();
-    }
-
-    @Override
-    protected void scheduleReconnect() {
-        clientMod.getTimer().schedule(new TimerTask() {
-            @Override
-            public void run() {
-                if (clientMod.isCurrentStream(WebSocketChatClient.this)) {
-                    clientMod.reconnect();
-                }
-            }
-        }, 5000);
     }
 
     @Override

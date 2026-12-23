@@ -14,7 +14,6 @@ import javax.net.ssl.SSLParameters;
 import javax.net.ssl.SSLSocketFactory;
 import java.net.URI;
 import java.util.Collections;
-import java.util.TimerTask;
 
 public class WebSocketChatClient extends AbstractWebSocketChatClient {
     public WebSocketChatClient(@NotNull InterChatMod mod, @NotNull URI uri) {
@@ -48,18 +47,6 @@ public class WebSocketChatClient extends AbstractWebSocketChatClient {
     @Override
     protected void trySwitch() {
         Mod.instance.trySwitch();
-    }
-
-    @Override
-    protected void scheduleReconnect() {
-        Mod.instance.getTimer().schedule(new TimerTask() {
-            @Override
-            public void run() {
-                if (Mod.instance.isCurrentStream(WebSocketChatClient.this)) {
-                    Mod.instance.reconnect();
-                }
-            }
-        }, 5000);
     }
 
     @Override

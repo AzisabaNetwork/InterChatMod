@@ -2,6 +2,7 @@ package net.azisaba.interchatmod.common;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Base64;
@@ -22,9 +23,11 @@ public final class VoiceManager {
         void answer(String sdp);
         void offer(UUID publisher, String mid, String sdp);
         void negotiated();
+        default void subscriptionFailed(UUID target, boolean retryable, boolean uncertain) {}
         void muted(boolean muted);
         void ended(String reason);
         void error(String code);
+        List<Participant> getParticipants();
     }
 
     public static final class Participant {
@@ -56,6 +59,14 @@ public final class VoiceManager {
         return obj;
     }
 
+    public @Nullable Media getMedia() {
+        return media;
+    }
+
+    public long getGuild() {
+        return guild;
+    }
+
     public synchronized void join(long guildId, Media media) {
         if (this.media != null) throw new IllegalStateException("Already in voice");
         this.media = Objects.requireNonNull(media);
@@ -70,6 +81,10 @@ public final class VoiceManager {
             disconnected("send_failed");
             throw e;
         }
+    }
+
+    public boolean isMuted() {
+        return muted;
     }
 
     public synchronized void mute(boolean value) {
@@ -152,6 +167,20 @@ public final class VoiceManager {
             }
         }
 
+        public void connected() {
+            synchronized (VoiceManager.this) {
+                send.accept(signal("connected"));
+            }
+        }
+
+        public void abortSubscription(UUID target) {
+            synchronized (VoiceManager.this) {
+                JsonObject obj = signal("subscription_abort");
+                obj.addProperty("target", target.toString());
+                send.accept(obj);
+            }
+        }
+
         public void subscribe(UUID target) {
             synchronized (VoiceManager.this) {
                 JsonObject obj = signal("subscribe");
@@ -213,6 +242,10 @@ public final class VoiceManager {
                 case "voice_offer":
                     media.offer(UUID.fromString(obj.get("target").getAsString()),
                             obj.get("mid").getAsString(), obj.get("sdp").getAsString());
+                    break;
+                case "voice_subscription_failed":
+                    media.subscriptionFailed(UUID.fromString(obj.get("target").getAsString()),
+                            obj.get("retryable").getAsBoolean(), obj.get("uncertain").getAsBoolean());
                     break;
                 case "voice_negotiated":
                     media.negotiated();

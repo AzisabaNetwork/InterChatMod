@@ -8,17 +8,21 @@ import dev.onvoid.webrtc.media.audio.*;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 
 /** Native resources for a single roster. SDP operations run on the media worker. */
 final class AudioPeer implements PeerConnectionObserver, AutoCloseable {
+    private static final System.Logger LOG = System.getLogger(AudioPeer.class.getName());
+    // One 20 ms Opus silence packet. Replace any queued microphone payload before SFrame.
+    private static final byte[] OPUS_SILENCE = {(byte) 0xf8, (byte) 0xff, (byte) 0xfe};
     record Publication(String mid, String sdp) {}
     private final VoiceKeys keys;
+    private final VoiceDiagnostics diagnostics = new VoiceDiagnostics();
     private final BooleanSupplier active;
     private final Runnable failed;
     private final Runnable connected;
     private final Map<String, UUID> subscriptions = new ConcurrentHashMap<>();
     private final Set<String> protectedMids = ConcurrentHashMap.newKeySet();
-    private final CompletableFuture<Void> gathered = new CompletableFuture<>();
     private AudioDeviceModuleBase devices;
     private PeerConnectionFactory factory;
     private RTCPeerConnection pc;
@@ -44,6 +48,33 @@ final class AudioPeer implements PeerConnectionObserver, AutoCloseable {
             config.iceServers.add(server);
         }
         pc = Objects.requireNonNull(factory.createPeerConnection(config, this));
+        if (devices instanceof AudioDeviceModule) VoiceDiagnostics.devices(devices);
+    }
+
+    // Called only on the media worker. The async callback must not touch native handles.
+    void diagnose() {
+        if (closed || !active.getAsBoolean()) return;
+        try {
+            var tx = keys.sender().getStats();
+            VoiceDiagnostics.log("state={} ice={} muted={} encrypted={} txDropped={}",
+                    pc.getConnectionState(), pc.getIceConnectionState(), muted,
+                    tx.getEncryptedFrames(), VoiceDiagnostics.drops(tx));
+            subscriptions.forEach((mid, publisher) -> {
+                var rx = keys.receiver(publisher).getStats();
+                VoiceDiagnostics.log("mid={} decrypted={} rxDropped={}", mid,
+                        rx.getDecryptedFrames(), VoiceDiagnostics.drops(rx));
+            });
+            pc.getStats(report -> {
+                if (closed || !active.getAsBoolean()) return;
+                try {
+                    diagnostics.report(report);
+                } catch (RuntimeException e) {
+                    VoiceDiagnostics.log("RTC report unavailable ({})", e.getClass().getSimpleName());
+                }
+            });
+        } catch (RuntimeException e) {
+            VoiceDiagnostics.log("Stats unavailable ({})", e.getClass().getSimpleName());
+        }
     }
 
     Publication publish(AudioTrackSource input, boolean muted) throws Exception {
@@ -100,18 +131,53 @@ final class AudioPeer implements PeerConnectionObserver, AutoCloseable {
             public void onSuccess(RTCSessionDescription sdp) { result.complete(sdp); }
             public void onFailure(String error) { result.completeExceptionally(new IllegalStateException(error)); }
         };
-        if (offer) pc.createOffer(new RTCOfferOptions(), observer);
-        else pc.createAnswer(new RTCAnswerOptions(), observer);
+        if (offer) {
+            pc.createOffer(new RTCOfferOptions(), observer);
+        } else {
+            pc.createAnswer(new RTCAnswerOptions(), observer);
+        }
         apply(result.get(10, TimeUnit.SECONDS), true);
-        if (pc.getIceGatheringState() != RTCIceGatheringState.COMPLETE) gathered.get(15, TimeUnit.SECONDS);
-        return pc.getLocalDescription().sdp;
+        return awaitIce(() -> pc.getIceGatheringState() == RTCIceGatheringState.COMPLETE,
+                () -> pc.getLocalDescription().sdp, active, 3000, 15000);
+    }
+
+    // Non-trickle signaling: allow STUN a short window, but don't block on every adapter.
+    static String awaitIce(BooleanSupplier complete, Supplier<String> localSdp, BooleanSupplier active,
+                           long graceMillis, long limitMillis) throws InterruptedException, TimeoutException {
+        long start = System.nanoTime();
+        while (active.getAsBoolean()) {
+            boolean done = complete.getAsBoolean();
+            long elapsed = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+            if (done || elapsed >= graceMillis) {
+                // Only send candidates actually present in this SDP, including on renegotiation.
+                String sdp = localSdp.get();
+                if (sdp.lines().anyMatch(line -> line.startsWith("a=candidate:"))) {
+                    if (!done) LOG.log(System.Logger.Level.DEBUG,
+                            "Using available ICE candidates after {0} ms while gathering continues", elapsed);
+                    return sdp;
+                }
+                if (done || elapsed >= limitMillis) {
+                    throw new TimeoutException("No ICE candidates in local SDP after " + elapsed
+                            + " ms (gathering complete=" + done + ")");
+                }
+            }
+            Thread.sleep(Math.min(100, limitMillis - elapsed));
+        }
+        throw new CancellationException("Voice session ended during ICE gathering");
     }
 
     private void apply(RTCSessionDescription description, boolean local) throws Exception {
         var done = new CompletableFuture<Void>();
         var observer = new SetSessionDescriptionObserver() {
-            public void onSuccess() { done.complete(null); }
-            public void onFailure(String error) { done.completeExceptionally(new IllegalStateException(error)); }
+            @Override
+            public void onSuccess() {
+                done.complete(null);
+            }
+
+            @Override
+            public void onFailure(String error) {
+                done.completeExceptionally(new IllegalStateException(error));
+            }
         };
         if (local) pc.setLocalDescription(description, observer);
         else pc.setRemoteDescription(description, observer);
@@ -120,31 +186,47 @@ final class AudioPeer implements PeerConnectionObserver, AutoCloseable {
 
     private RTCEncodedFrameTransformer guard(RTCEncodedFrameTransformer cryptor, boolean sending) {
         return new RTCEncodedFrameTransformer() {
-            public boolean allowsPlaintextObservers() { return false; }
+            @Override
+            public boolean allowsPlaintextObservers() {
+                return false;
+            }
+
+            @Override
             public void transform(RTCEncodedFrame frame) {
-                if (closed || !active.getAsBoolean() || (sending && muted)) frame.drop();
-                else cryptor.transform(frame);
+                if (closed || !active.getAsBoolean()) {
+                    frame.drop();
+                    return;
+                }
+                if (sending && muted) frame.setData(OPUS_SILENCE);
+                cryptor.transform(frame);
             }
         };
     }
 
-    @Override public void onIceCandidate(RTCIceCandidate candidate) {}
+    @Override
+    public void onIceCandidate(RTCIceCandidate candidate) {}
 
-    @Override public void onIceGatheringChange(RTCIceGatheringState state) {
-        if (state == RTCIceGatheringState.COMPLETE) gathered.complete(null);
+    @Override
+    public void onIceCandidateError(RTCPeerConnectionIceErrorEvent event) {
+        // One unreachable interface does not imply connection failure. Avoid logging local addresses or SDP.
+        LOG.log(System.Logger.Level.WARNING, "ICE candidate error {0} for {1}: {2}",
+                event.getErrorCode(), event.getUrl(), event.getErrorText());
     }
 
-    @Override public void onConnectionChange(RTCPeerConnectionState state) {
+    @Override
+    public void onConnectionChange(RTCPeerConnectionState state) {
         if (!closed && state == RTCPeerConnectionState.CONNECTED) connected.run();
         if (!closed && state == RTCPeerConnectionState.FAILED) failed.run();
     }
 
-    @Override public void onAddTrack(RTCRtpReceiver receiver, MediaStream[] streams) {
+    @Override
+    public void onAddTrack(RTCRtpReceiver receiver, MediaStream[] streams) {
         for (MediaStream stream : streams) stream.dispose();
         receiver.dispose();
     }
 
-    @Override public void onTrack(RTCRtpTransceiver transceiver) {
+    @Override
+    public void onTrack(RTCRtpTransceiver transceiver) {
         var receiver = transceiver.getReceiver();
         try {
             String mid = transceiver.getMid();
@@ -161,7 +243,8 @@ final class AudioPeer implements PeerConnectionObserver, AutoCloseable {
         }
     }
 
-    @Override public void close() {
+    @Override
+    public void close() {
         if (closed) return;
         closed = true;
         if (pc != null) pc.close();

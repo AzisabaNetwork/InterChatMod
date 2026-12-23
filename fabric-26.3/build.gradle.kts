@@ -8,7 +8,9 @@ val minecraftVersion = "26.3"
 val loaderVersion = "0.19.5"
 val fabricVersion = "0.166.0+26.3"
 val archivesBaseName = "InterChatMod-${project.name}"
-val adventureVersion by project.properties
+val adventureVersion = project.property("adventureVersion")
+val webrtcVersion = project.property("webrtcVersion")
+val bcVersion = project.property("bcVersion")
 
 repositories {
     mavenCentral()

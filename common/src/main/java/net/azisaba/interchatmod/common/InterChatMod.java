@@ -8,6 +8,7 @@ import net.azisaba.interchatmod.common.entity.Actor;
 import net.azisaba.interchatmod.common.model.Guild;
 import net.azisaba.interchatmod.common.model.GuildMember;
 import net.azisaba.interchatmod.common.util.ByteStreams;
+import net.azisaba.interchatmod.common.util.LibraryLoader;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
@@ -29,7 +30,7 @@ import org.java_websocket.exceptions.WebsocketNotConnectedException;
 public abstract class InterChatMod {
     protected static final Logger LOGGER = LoggerFactory.getLogger("InterChatMod");
     private boolean initialized = false;
-    protected final @NotNull Timer timer = new Timer(true);
+    protected final @NotNull Timer timer = new Timer("InterChatMod Timer", true);
     protected final @NotNull List<@NotNull String> knownPlayers = new ArrayList<>();
     protected final @NotNull Set<@NotNull Guild> guilds = Collections.synchronizedSet(new HashSet<>());
     protected final @NotNull Map<@NotNull Long, @NotNull Set<@NotNull GuildMember>> guildMembers = new ConcurrentHashMap<>();
@@ -53,6 +54,10 @@ public abstract class InterChatMod {
     protected abstract @Nullable String credential(String host) throws IOException;
 
     public abstract void accessRejected(String token);
+
+    public @NotNull Optional<VoiceManager.Media> createMedia() {
+        return Optional.empty();
+    }
 
     public String apiPath(String route) {
         return "/v1/" + route;
@@ -87,9 +92,17 @@ public abstract class InterChatMod {
         timer.schedule(new TimerTask() {
             @Override
             public void run() {
+                getLogger().info("Attempting to download WebRTC library");
+                LibraryLoader.downloadWebRTC(InterChatMod.this);
+            }
+        }, 1);
+
+        timer.schedule(new TimerTask() {
+            @Override
+            public void run() {
                 refreshGuilds();
             }
-        }, 1000 * 30, 1000 * 30);
+        }, 1000 * 10, 1000 * 30);
 
         reconnect();
     }
@@ -145,7 +158,7 @@ public abstract class InterChatMod {
             String host = getConfig().getEffectiveApiHost();
             String token = credential(host);
             if (token == null) return;
-            System.out.println("Attempting to connect to the server");
+            getLogger().info("Attempting to connect to the server");
             URI uri = new URI("wss://" + host + apiPath("stream") + "?server=dummy&translatable=1");
             client = createWebSocketChatClient(uri);
             SSLSocketFactory tls = tlsSocketFactory(host);

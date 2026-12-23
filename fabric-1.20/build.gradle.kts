@@ -9,7 +9,9 @@ val yarnMappings = "1.20.6+build.3"
 val loaderVersion = "0.19.1"
 val fabricVersion = "0.100.8+1.20.6"
 val archivesBaseName = "InterChatMod-${project.name}"
-val adventureVersion by project.properties
+val adventureVersion = project.property("adventureVersion")
+val webrtcVersion = project.property("webrtcVersion")
+val bcVersion = project.property("bcVersion")
 
 repositories {
     // Add repositories to retrieve artifacts from in here.
@@ -40,8 +42,8 @@ dependencies {
     // These are included in the Fabric API production distribution and allow you to update your mod to the latest modules at a later more convenient time.
 
     // modImplementation "net.fabricmc.fabric-api:fabric-api-deprecated:${project.fabric_version}"
-    implementation(project(":common"))
-    include(project(":common"))
+    include(implementation(project(":common"))!!)
+    include(implementation(project(":voice"))!!)
     include("net.kyori:adventure-api:$adventureVersion")
     include("net.kyori:adventure-key:$adventureVersion")
     include("net.kyori:examination-api:1.3.0")
@@ -51,6 +53,12 @@ dependencies {
     include("net.kyori:adventure-text-serializer-gson:$adventureVersion")
     include("net.kyori:option:1.1.0")
     include("org.java-websocket:Java-WebSocket:1.5.4")
+    include("org.bouncycastle:bcmls-jdk18on:$bcVersion")
+    include("org.bouncycastle:bcpkix-jdk18on:$bcVersion")
+    include("org.bouncycastle:bcutil-jdk18on:$bcVersion")
+    include("org.bouncycastle:bcprov-jdk18on:$bcVersion")
+    include("dev.onvoid.webrtc:webrtc-java:$webrtcVersion")
+
     val includeResourcesInJar = configurations.create("includeResourcesInJar") {
         isCanBeResolved = true
         isCanBeConsumed = false

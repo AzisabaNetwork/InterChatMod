@@ -5,6 +5,7 @@ import com.google.gson.JsonArray;
 import org.junit.Test;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
@@ -30,6 +31,11 @@ public class VoiceManagerTest {
         public void muted(boolean muted) { this.muted = muted; }
         public void ended(String reason) { ended = reason; }
         public void error(String code) { fail(code); }
+
+        @Override
+        public List<VoiceManager.Participant> getParticipants() {
+            return Collections.emptyList();
+        }
     }
 
     @Test

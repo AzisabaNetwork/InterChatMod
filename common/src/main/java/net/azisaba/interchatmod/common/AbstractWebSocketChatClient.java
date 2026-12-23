@@ -15,6 +15,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.net.URI;
+import java.util.TimerTask;
+import java.util.function.Consumer;
 
 public abstract class AbstractWebSocketChatClient extends WebSocketClient {
     protected final InterChatMod mod;
@@ -63,7 +65,23 @@ public abstract class AbstractWebSocketChatClient extends WebSocketClient {
 
     protected abstract void trySwitch();
 
-    protected abstract void scheduleReconnect();
+    protected void scheduleReconnect() {
+        Consumer<Integer> schedule = delay -> mod.getTimer().schedule(new TimerTask() {
+            @Override
+            public void run() {
+                if (mod.isCurrentStream(AbstractWebSocketChatClient.this)) {
+                    mod.reconnect();
+                }
+            }
+        }, delay);
+        schedule.accept(500);
+        schedule.accept(1000);
+        schedule.accept(2000);
+        schedule.accept(4000);
+        schedule.accept(8000);
+        schedule.accept(16000);
+        schedule.accept(32000);
+    }
 
     @Override
     public void onOpen(ServerHandshake handshakedata) {
@@ -123,6 +141,7 @@ public abstract class AbstractWebSocketChatClient extends WebSocketClient {
 
     @Override
     public void onClose(int code, String reason, boolean remote) {
+        mod.getLogger().warn("Disconnected from WebSocket: code={}, reason={}, remote={}", code, reason, remote);
         authenticated = false;
         voice.disconnected("disconnected");
         if (!mod.isCurrentStream(this)) return;

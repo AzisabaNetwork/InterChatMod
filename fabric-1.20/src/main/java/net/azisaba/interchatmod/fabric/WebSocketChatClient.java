@@ -11,7 +11,6 @@ import net.minecraft.text.TextCodecs;
 import org.jetbrains.annotations.NotNull;
 
 import java.net.URI;
-import java.util.TimerTask;
 
 public class WebSocketChatClient extends AbstractWebSocketChatClient {
     public WebSocketChatClient(@NotNull InterChatMod mod, @NotNull URI uri) {
@@ -26,18 +25,6 @@ public class WebSocketChatClient extends AbstractWebSocketChatClient {
     @Override
     protected void trySwitch() {
         Mod.instance.trySwitch();
-    }
-
-    @Override
-    protected void scheduleReconnect() {
-        Mod.instance.getTimer().schedule(new TimerTask() {
-            @Override
-            public void run() {
-                if (Mod.instance.isCurrentStream(WebSocketChatClient.this)) {
-                    Mod.instance.reconnect();
-                }
-            }
-        }, 5000);
     }
 
     @Override
